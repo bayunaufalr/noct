@@ -1,7 +1,7 @@
 name: noct
 description: NOCT - platform belajar dan olahraga.
 publish_to: "none"
-version: 2.4.1+41
+version: 2.4.3+43
 environment:
   sdk: ">=3.9.0 <4.0.0"
 
@@ -20,6 +20,8 @@ dependencies:
   http: ^1.6.0
   flutter_math_fork: ^0.7.4
   file_picker: ^13.6.3
+  shared_preferences: ^2.5.3
+  shared_preferences_android: ">=2.4.28 <2.5.0"
 
 dev_dependencies:
   flutter_test:

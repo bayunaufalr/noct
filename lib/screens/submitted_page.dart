@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
+import '../services/backend_service.dart';
 import '../widgets/question_content.dart';
 import 'dashboard_page.dart';
 
@@ -25,7 +26,7 @@ class SubmittedPage extends StatelessWidget {
       return _buildPage(context, result);
     }
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
+      stream: BackendService.db
           .collection('attemptStudentResults')
           .doc(attemptId)
           .snapshots(),

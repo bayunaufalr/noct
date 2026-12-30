@@ -6,10 +6,9 @@ import 'package:noct/screens/student_login_page.dart';
 
 void main() {
   testWidgets(
-    'Login NOCT meminta kode sekolah, email, dan password',
+    'Login NOCT hanya meminta email dan password tanpa kode sekolah',
     (tester) async {
-      // Beri ruang agar semua elemen halaman login dapat ditata pada ukuran
-      // layar uji yang konsisten, tanpa bergantung pada ukuran layar bawaan.
+      // Gunakan ukuran layar tetap agar tata letak pengujian konsisten.
       tester.view.physicalSize = const Size(1080, 2160);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.resetPhysicalSize);
@@ -22,25 +21,21 @@ void main() {
 
       expect(find.byType(StudentLoginPage), findsOneWidget);
       expect(find.text(AppBranding.appName), findsOneWidget);
-      expect(find.text('Kode Sekolah'), findsOneWidget);
-      expect(find.text('Alamat E-mail'), findsOneWidget);
+      expect(find.text('Alamat e-mail'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('Kode Sekolah'), findsNothing);
 
       final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
-      expect(fields, hasLength(3));
+      expect(fields, hasLength(2));
 
-      // Field pertama untuk kode sekolah.
-      expect(fields[0].decoration?.hintText, 'Masukkan kode sekolah');
-      expect(fields[0].textCapitalization, TextCapitalization.characters);
+      // Field pertama hanya untuk alamat email.
+      expect(fields[0].decoration?.hintText, 'nama@email.com');
+      expect(fields[0].keyboardType, TextInputType.emailAddress);
+      expect(fields[0].autocorrect, isFalse);
 
-      // Field kedua untuk alamat e-mail.
-      expect(fields[1].decoration?.hintText, 'nama@sekolah.sch.id');
-      expect(fields[1].keyboardType, TextInputType.emailAddress);
-
-      // Field ketiga untuk password. Pemeriksaan dilakukan pada properti
-      // TextField agar tidak tergantung pada teks hint yang bisa ikut terdeteksi
-      // sebagai teks Password oleh finder pada versi Flutter tertentu.
-      expect(fields[2].decoration?.hintText, 'Password');
-      expect(fields[2].obscureText, isTrue);
+      // Field kedua untuk password.
+      expect(fields[1].decoration?.hintText, 'Masukkan password');
+      expect(fields[1].obscureText, isTrue);
     },
   );
 }

@@ -1,14 +1,15 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
 import '../services/backend_service.dart';
 import '../utils/admin_role_labels.dart';
+import '../widgets/noct_mode_selector.dart';
 import '../widgets/question_content.dart';
 import 'admin_workspace_page.dart';
+import 'student_login_page.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   const AdminDashboardPage({super.key, required this.profile});
@@ -40,10 +41,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       widget.profile['subjects'] ?? const <String>[],
     );
     final schoolCode = widget.profile['school_code'];
-    Query<Map<String, dynamic>> attempts = FirebaseFirestore.instance
+    Query<Map<String, dynamic>> attempts = BackendService.db
         .collection('attempts')
         .where('schoolCode', isEqualTo: schoolCode);
-    Query<Map<String, dynamic>> exams = FirebaseFirestore.instance
+    Query<Map<String, dynamic>> exams = BackendService.db
         .collection('exams')
         .where('schoolCode', isEqualTo: schoolCode);
     if (_isTeacher && _subjects.isNotEmpty) {
@@ -76,9 +77,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
     if (answer != true || !mounted) return;
     setState(() => _leaving = true);
-    await FirebaseAuth.instance.signOut();
-    if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+    await BackendService.signOut();
   }
 
   Future<void> _forceEnd(String attemptId) async {
@@ -132,6 +131,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           appBar: AppBar(
             title: const Text('Dashboard Guru'),
             actions: [
+              const NoctModeSelector(compact: true),
+              IconButton(
+                tooltip: 'Ganti akun',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StudentLoginPage(showAccountChooser: true))),
+                icon: const Icon(Icons.switch_account_outlined),
+              ),
               IconButton(
                 onPressed: _confirmLogout,
                 icon: const Icon(Icons.logout),
@@ -181,6 +186,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               ],
             ),
             actions: [
+              const NoctModeSelector(compact: true),
+              IconButton(
+                tooltip: 'Ganti akun',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StudentLoginPage(showAccountChooser: true))),
+                icon: const Icon(Icons.switch_account_outlined),
+              ),
               IconButton(
                 tooltip: 'Keluar',
                 onPressed: _confirmLogout,
@@ -289,7 +300,7 @@ class _ActiveAttemptCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activity = FirebaseFirestore.instance
+    final activity = BackendService.db
         .collection('attempts')
         .doc(attemptId)
         .collection('activity');
@@ -501,7 +512,7 @@ Future<void> _showFullStudentLog(
                         start < docs.docs.length;
                         start += 400
                       ) {
-                        final batch = FirebaseFirestore.instance.batch();
+                        final batch = BackendService.db.batch();
                         for (final doc in docs.docs.skip(start).take(400)) {
                           batch.delete(doc.reference);
                         }
@@ -783,13 +794,13 @@ class _ExamListTab extends StatelessWidget {
     Map<String, dynamic> exam,
   ) async {
     try {
-      final questions = await FirebaseFirestore.instance
+      final questions = await BackendService.db
           .collection('exams')
           .doc(examId)
           .collection('questions')
           .orderBy('ordinal')
           .get();
-      final keys = await FirebaseFirestore.instance
+      final keys = await BackendService.db
           .collection('exams')
           .doc(examId)
           .collection('answerKeys')

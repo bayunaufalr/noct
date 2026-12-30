@@ -255,8 +255,6 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _logout() async {
     await BackendService.signOut();
-    if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
   }
 
   Future<void> _confirmLogout() async {
@@ -552,7 +550,7 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
             ListTile(
               leading: const Icon(Icons.person_outline),
-              title: const Text('Profil'),
+              title: const Text('Saya'),
               onTap: () {
                 Navigator.of(context).pop();
                 unawaited(_openProfile());
@@ -623,7 +621,7 @@ class _DashboardPageState extends State<DashboardPage> {
             }
           },
           itemBuilder: (context) => const [
-            PopupMenuItem(value: 'profile', child: Text('Profil')),
+            PopupMenuItem(value: 'profile', child: Text('Saya')),
             PopupMenuItem(value: 'password', child: Text('Perbarui Akun')),
             PopupMenuDivider(),
             PopupMenuItem(value: 'logout', child: Text('Keluar')),
@@ -688,7 +686,7 @@ class _DashboardPageState extends State<DashboardPage> {
               OutlinedButton.icon(
                 onPressed: _openProfile,
                 icon: const Icon(Icons.person_outline, size: 18),
-                label: const Text('Profil'),
+                label: const Text('Saya'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF263342),
                   side: const BorderSide(color: Color(0xFFD7DFE9)),

@@ -7,9 +7,11 @@ import 'package:kiosk_mode/kiosk_mode.dart';
 import 'app_branding.dart';
 import 'app_theme.dart';
 import 'firebase_options.dart';
-import 'screens/student_login_page.dart';
+import 'services/noct_account_service.dart';
+import 'services/noct_mode_service.dart';
 import 'widgets/app_version_gate.dart';
 import 'widgets/blue_status_bar.dart';
+import 'widgets/noct_auth_gate.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -111,6 +113,8 @@ Future<void> main() async {
   var firebaseReady = false;
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await NoctAccountService.initialize();
+    await NoctModeController.initialize();
     firebaseReady = true;
   } catch (error) {
     debugPrint('Firebase belum terkonfigurasi: $error');
@@ -159,7 +163,7 @@ class NoctApp extends StatelessWidget {
         ],
       ),
       home: onlineReady
-          ? const StudentLoginPage()
+          ? const NoctAuthGate()
           : const SetupRequiredPage(),
     );
   }

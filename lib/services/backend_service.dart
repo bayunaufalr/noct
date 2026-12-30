@@ -12,12 +12,17 @@ import 'package:http/http.dart' as http;
 
 import '../app_version.dart';
 import 'app_version_service.dart';
+import 'noct_account_service.dart';
 
 /// Akses Firebase yang hanya memakai layanan pada paket Spark.
 /// Tidak ada Cloud Functions, Cloud Storage, maupun layanan berbayar lain.
 class BackendService {
-  static final FirebaseAuth _auth = FirebaseAuth.instance;
-  static final FirebaseFirestore _db = FirebaseFirestore.instance;
+  static FirebaseAuth get _auth => NoctAccountService.auth;
+  static FirebaseFirestore get _db => NoctAccountService.db;
+
+  /// Instance aktif mengikuti akun NOCT yang dipilih pengguna.
+  static FirebaseAuth get auth => _auth;
+  static FirebaseFirestore get db => _db;
   static String? _activePlatformSchoolCode;
   static Map<String, dynamic> _lastAccessContext = {};
   static bool _accessLogRecordedForSession = false;
@@ -58,15 +63,10 @@ class BackendService {
   };
 
   static Future<Map<String, dynamic>> signInStudent({
-    required String schoolCode,
     required String email,
     required String password,
   }) async {
-    final profile = await signInAccount(
-      schoolCode: schoolCode,
-      email: email,
-      password: password,
-    );
+    final profile = await signInAccount(email: email, password: password);
     if (profile['role'] != 'student') {
       await _auth.signOut();
       throw Exception('Akun ini bukan akun siswa.');
@@ -74,9 +74,9 @@ class BackendService {
     return profile;
   }
 
-  /// Login bersama untuk siswa, guru, admin, dan super admin di APK.
+  /// Login NOCT tanpa meminta kode sekolah. Tenant sekolah dibaca dari
+  /// users/{uid}.schoolCode sehingga siswa/guru/admin cukup login sekali.
   static Future<Map<String, dynamic>> signInAccount({
-    required String schoolCode,
     required String email,
     required String password,
   }) async {
@@ -85,9 +85,9 @@ class BackendService {
     _accessLogRecordedForSession = false;
     _accessLogFuture = null;
     _activePlatformSchoolCode = null;
-    final normalizedSchoolCode = schoolCode.trim().toUpperCase();
-    final credential = await _auth.signInWithEmailAndPassword(
-      email: email.trim().toLowerCase(),
+
+    final credential = await NoctAccountService.signInWithPassword(
+      email: email,
       password: password,
     );
     final user = credential.user;
@@ -99,25 +99,32 @@ class BackendService {
       final snapshot = await _db.collection('users').doc(user.uid).get();
       final profile = snapshot.data();
       final role = profile?['role']?.toString() ?? '';
-      final allowedRoles = {
+      const schoolRoles = {'student', 'teacher', 'admin', 'super_admin'};
+      const allowedRoles = {
         'student',
         'teacher',
         'admin',
         'super_admin',
         'platform_admin',
+        'fitness_user',
       };
       final isPlatformAdmin = role == 'platform_admin';
-      if (profile == null ||
-          (!isPlatformAdmin && profile['schoolCode'] != normalizedSchoolCode) ||
-          !allowedRoles.contains(role)) {
+      final isFitnessUser = role == 'fitness_user';
+      if (profile == null || !allowedRoles.contains(role)) {
         throw Exception(
-          'Akun tidak terdaftar pada sekolah dengan kode tersebut.',
+          'Profil akun belum terdaftar di NOCT. Hubungi administrator untuk memeriksa akun Anda.',
         );
       }
-      if (isPlatformAdmin) {
-        _activePlatformSchoolCode = normalizedSchoolCode;
+
+      final schoolCode = (profile['schoolCode']?.toString() ?? '')
+          .trim()
+          .toUpperCase();
+      if (schoolRoles.contains(role) && schoolCode.isEmpty) {
+        throw Exception(
+          'Profil sekolah akun ini belum lengkap. Hubungi administrator sekolah.',
+        );
       }
-      if (profile['role'] == 'teacher' &&
+      if (role == 'teacher' &&
           (profile['subjects'] is! List ||
               (profile['subjects'] as List).isEmpty)) {
         throw Exception(
@@ -125,32 +132,42 @@ class BackendService {
         );
       }
 
-      final schoolSnapshot = await _db
-          .collection('schools')
-          .doc(normalizedSchoolCode)
-          .get();
-      final schoolData = schoolSnapshot.data();
-      if (schoolData == null) {
-        throw Exception(
-          'Sekolah dengan kode $normalizedSchoolCode tidak ditemukan.',
-        );
+      Map<String, dynamic> schoolData = <String, dynamic>{};
+      if (schoolCode.isNotEmpty) {
+        final schoolSnapshot = await _db
+            .collection('schools')
+            .doc(schoolCode)
+            .get();
+        schoolData = schoolSnapshot.data() ?? <String, dynamic>{};
+        if (schoolData.isEmpty) {
+          throw Exception('Sekolah dengan kode $schoolCode tidak ditemukan.');
+        }
+        if (schoolData['isActive'] == false) {
+          throw Exception(
+            'Akses sekolah ini sedang dinonaktifkan. Hubungi administrator.',
+          );
+        }
+      } else if (!isPlatformAdmin && !isFitnessUser) {
+        throw Exception('Data sekolah pada profil akun tidak ditemukan.');
       }
-      if (schoolData['isActive'] == false) {
-        throw Exception(
-          'Akses sekolah ini sedang dinonaktifkan. Hubungi administrator.',
-        );
+
+      if (isPlatformAdmin && schoolCode.isNotEmpty) {
+        _activePlatformSchoolCode = schoolCode;
       }
+
       final appProfile = _profileToApp(profile, user.uid);
-      // Administrator Utama memilih tenant melalui kode sekolah pada layar login.
-      appProfile['school_code'] = normalizedSchoolCode;
+      appProfile['school_code'] = schoolCode;
       appProfile['is_platform_admin'] = isPlatformAdmin;
-      appProfile['school_name'] =
-          schoolData['schoolName']?.toString().trim().isNotEmpty == true
+      appProfile['is_fitness_user'] = isFitnessUser;
+      appProfile['school_name'] = schoolData['schoolName']?.toString().trim().isNotEmpty == true
           ? schoolData['schoolName'].toString().trim()
-          : 'Sekolah';
+          : (isFitnessUser ? 'Akun Olahraga' : 'Semua Sekolah');
       appProfile['school_logo_url'] = schoolData['logoUrl']?.toString();
       appProfile['school_tagline'] =
-          schoolData['tagline']?.toString() ?? 'Sistem Ujian Digital';
+          schoolData['tagline']?.toString() ?? 'Belajar dan Olahraga';
+
+      await NoctAccountService.rememberProfile(appProfile);
+      NoctAccountService.notifySessionChanged();
       return appProfile;
     } catch (_) {
       _activePlatformSchoolCode = null;
@@ -250,28 +267,54 @@ class BackendService {
     final snapshot = await _db.collection('users').doc(user.uid).get();
     final data = snapshot.data();
     if (data == null) throw Exception('Profil pengguna tidak ditemukan.');
-    final isPlatformAdmin = data['role'] == 'platform_admin';
+
+    final role = data['role']?.toString() ?? '';
+    final isPlatformAdmin = role == 'platform_admin';
+    final isFitnessUser = role == 'fitness_user';
     final schoolCode = isPlatformAdmin
-        ? (_activePlatformSchoolCode ?? '').trim().toUpperCase()
-        : (data['schoolCode']?.toString() ?? '');
-    if (schoolCode.isEmpty) {
-      throw StateError('Masukkan kode sekolah saat login Administrator Utama.');
+        ? (_activePlatformSchoolCode ?? data['schoolCode']?.toString() ?? '')
+            .trim()
+            .toUpperCase()
+        : (data['schoolCode']?.toString() ?? '').trim().toUpperCase();
+
+    if (schoolCode.isEmpty &&
+        !isPlatformAdmin &&
+        !isFitnessUser &&
+        role != 'student' &&
+        role != 'teacher' &&
+        role != 'admin' &&
+        role != 'super_admin') {
+      throw StateError('Jenis akun NOCT tidak dikenali.');
     }
-    final schoolSnapshot = await _db
-        .collection('schools')
-        .doc(schoolCode)
-        .get();
-    final schoolData = schoolSnapshot.data() ?? <String, dynamic>{};
+    if (schoolCode.isEmpty &&
+        {'student', 'teacher', 'admin', 'super_admin'}.contains(role)) {
+      throw StateError('Kode sekolah tidak ditemukan pada profil akun.');
+    }
+
+    Map<String, dynamic> schoolData = <String, dynamic>{};
+    if (schoolCode.isNotEmpty) {
+      final schoolSnapshot = await _db
+          .collection('schools')
+          .doc(schoolCode)
+          .get();
+      schoolData = schoolSnapshot.data() ?? <String, dynamic>{};
+      if (schoolData['isActive'] == false) {
+        throw StateError('Akses sekolah ini sedang dinonaktifkan.');
+      }
+    }
+
     final profile = _profileToApp(data, user.uid);
     profile['school_code'] = schoolCode;
     profile['is_platform_admin'] = isPlatformAdmin;
+    profile['is_fitness_user'] = isFitnessUser;
     profile['school_name'] =
         schoolData['schoolName']?.toString().trim().isNotEmpty == true
-        ? schoolData['schoolName'].toString().trim()
-        : 'Sekolah';
+            ? schoolData['schoolName'].toString().trim()
+            : (isFitnessUser ? 'Akun Olahraga' : 'Semua Sekolah');
     profile['school_logo_url'] = schoolData['logoUrl']?.toString();
     profile['school_tagline'] =
-        schoolData['tagline']?.toString() ?? 'Sistem Ujian Digital';
+        schoolData['tagline']?.toString() ?? 'Belajar dan Olahraga';
+    await NoctAccountService.rememberProfile(profile);
     return profile;
   }
 
@@ -1831,7 +1874,7 @@ class BackendService {
   }
 
   static Future<void> signOut() async {
-    await _auth.signOut();
+    await NoctAccountService.signOutActive();
     _lastAccessContext = {};
     _accessLogRecordedForSession = false;
     _accessLogFuture = null;

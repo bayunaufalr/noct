@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../app_version.dart';
+import 'noct_account_service.dart';
 
 class AppVersionInfo {
   const AppVersionInfo({
@@ -26,7 +27,7 @@ class AppVersionService {
   static const String configDocumentId = 'noctVersion';
 
   static Future<AppVersionInfo> fetchLatest() async {
-    final snapshot = await FirebaseFirestore.instance
+    final snapshot = await NoctAccountService.db
         .collection('appConfig')
         .doc(configDocumentId)
         .get(const GetOptions(source: Source.server));

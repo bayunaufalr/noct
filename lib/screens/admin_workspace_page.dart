@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
@@ -228,7 +227,7 @@ class _PlatformAdministrationPanelState
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
+              stream: BackendService.db
                   .collection('schools')
                   .orderBy('schoolName')
                   .snapshots(),
@@ -372,7 +371,7 @@ class _PlatformAdministrationPanelState
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
+              stream: BackendService.db
                   .collection('schools')
                   .orderBy('schoolName')
                   .snapshots(),
@@ -765,7 +764,7 @@ class _CreateExamPanelState extends State<_CreateExamPanel> {
       if (_useIrt) _validateIrt(questions);
 
       setState(() => _busy = true);
-      final user = FirebaseAuth.instance.currentUser;
+      final user = BackendService.auth.currentUser;
       if (user == null) throw StateError('Sesi login sudah berakhir.');
       final schoolCode = widget.profile['school_code']?.toString();
       if (schoolCode == null || schoolCode.isEmpty) {
@@ -784,7 +783,7 @@ class _CreateExamPanelState extends State<_CreateExamPanel> {
         }
       }
 
-      final examRef = FirebaseFirestore.instance.collection('exams').doc();
+      final examRef = BackendService.db.collection('exams').doc();
       // Parent ujian dibuat lebih dahulu agar aturan Firestore dapat membaca
       // dokumen induk saat batch subkoleksi questions/answerKeys divalidasi.
       await examRef.set({
@@ -820,7 +819,7 @@ class _CreateExamPanelState extends State<_CreateExamPanel> {
       });
 
       try {
-        final batch = FirebaseFirestore.instance.batch();
+        final batch = BackendService.db.batch();
         for (final item in questions) {
           final qid = item['id'] as String;
           final questionRef = examRef.collection('questions').doc(qid);
@@ -1060,7 +1059,7 @@ class _EditExamPanel extends StatelessWidget {
       );
     }
     final schoolCode = profile['school_code']?.toString() ?? '';
-    Query<Map<String, dynamic>> query = FirebaseFirestore.instance
+    Query<Map<String, dynamic>> query = BackendService.db
         .collection('exams')
         .where('schoolCode', isEqualTo: schoolCode);
     if (profile['role'] == 'teacher') {
@@ -1113,7 +1112,7 @@ class _EditExamPanel extends StatelessWidget {
     String examId,
     Map<String, dynamic> exam,
   ) async {
-    final ref = FirebaseFirestore.instance.collection('exams').doc(examId);
+    final ref = BackendService.db.collection('exams').doc(examId);
     try {
       final questionDocs = await ref
           .collection('questions')
@@ -1213,13 +1212,13 @@ class _EditExamPanel extends StatelessWidget {
         }
 
         final keep = <String>{};
-        var batch = FirebaseFirestore.instance.batch();
+        var batch = BackendService.db.batch();
         var operationCount = 0;
 
         Future<void> commitBatchIfNeeded() async {
           if (operationCount >= 450) {
             await batch.commit();
-            batch = FirebaseFirestore.instance.batch();
+            batch = BackendService.db.batch();
             operationCount = 0;
           }
         }
@@ -1284,7 +1283,7 @@ class _GradePanel extends StatelessWidget {
       );
     }
     final schoolCode = profile['school_code']?.toString() ?? '';
-    Query<Map<String, dynamic>> query = FirebaseFirestore.instance
+    Query<Map<String, dynamic>> query = BackendService.db
         .collection('attempts')
         .where('schoolCode', isEqualTo: schoolCode);
     if (profile['role'] == 'teacher') {
@@ -1364,7 +1363,7 @@ class _GradePanel extends StatelessWidget {
     String attemptId,
     Map<String, dynamic> attempt,
   ) async {
-    final db = FirebaseFirestore.instance;
+    final db = BackendService.db;
     final examRef = db.collection('exams').doc(attempt['examId'].toString());
     try {
       final qDocs = await examRef
