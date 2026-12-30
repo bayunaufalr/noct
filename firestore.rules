@@ -5,6 +5,81 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Data olahraga NOCT disimpan di bawah users/{uid}; kepemilikan ditentukan
+    // oleh UID pada path, bukan oleh field owner yang dapat diubah klien.
+    function ownsUserPath(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    // Akun olahraga mandiri hanya boleh dibuat dengan role terbatas.
+    // Akun siswa/guru/admin CBT tetap dibuat melalui alur administrasi yang ada.
+    function canCreateFitnessProfile(userId) {
+      return ownsUserPath(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'fitness_user'
+        && request.resource.data.email is string
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() > 0
+        && request.resource.data.nama.size() <= 100
+        && request.resource.data.keys().hasOnly([
+          'uid', 'role', 'email', 'nama', 'dibuatPada', 'diperbaruiPada'
+        ])
+        && request.resource.data.dibuatPada == request.time
+        && request.resource.data.diperbaruiPada == request.time;
+    }
+
+    // Bentuk dokumen mengikuti RunSession.toStorageMap() pada sumber VoltStride.
+    // Path users/{uid}/runSessions/{sessionId} menjadi batas kepemilikan utama.
+    function validRunSession(data) {
+      return data.keys().hasOnly([
+          'startedAt', 'finishedAt', 'distanceMeters',
+          'elapsedMilliseconds', 'movingMilliseconds',
+          'averagePaceSecondsPerKm', 'currentPaceSecondsPerKm',
+          'gpsAccuracyMeters', 'acceptedPoints', 'rejectedPoints',
+          'routeJson', 'splitsJson', 'hundredMeterLapsJson',
+          'intervalPlanJson', 'activityType', 'environment',
+          'activityMetricsJson', 'versiKompresi', 'diperbaruiPada'
+        ])
+        && data.startedAt is string
+        && data.distanceMeters is number
+        && data.distanceMeters >= 0
+        && data.elapsedMilliseconds is int
+        && data.elapsedMilliseconds >= 0
+        && data.movingMilliseconds is int
+        && data.movingMilliseconds >= 0
+        && data.acceptedPoints is int
+        && data.acceptedPoints >= 0
+        && data.rejectedPoints is int
+        && data.rejectedPoints >= 0
+        && data.routeJson is string
+        && data.routeJson.size() <= 900000
+        && data.splitsJson is string
+        && data.splitsJson.size() <= 900000
+        && data.hundredMeterLapsJson is string
+        && data.hundredMeterLapsJson.size() <= 900000
+        && data.activityType is string
+        && data.environment is string
+        && data.activityMetricsJson is string
+        && data.activityMetricsJson.size() <= 900000
+        && data.versiKompresi == 1
+        && data.diperbaruiPada == request.time
+        && (!('finishedAt' in data)
+          || data.finishedAt == null || data.finishedAt is string)
+        && (!('averagePaceSecondsPerKm' in data)
+          || data.averagePaceSecondsPerKm == null
+          || data.averagePaceSecondsPerKm is number)
+        && (!('currentPaceSecondsPerKm' in data)
+          || data.currentPaceSecondsPerKm == null
+          || data.currentPaceSecondsPerKm is number)
+        && (!('gpsAccuracyMeters' in data)
+          || data.gpsAccuracyMeters == null
+          || data.gpsAccuracyMeters is number)
+        && (!('intervalPlanJson' in data)
+          || data.intervalPlanJson == null
+          || data.intervalPlanJson is string);
+    }
+
     function myProfile() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
@@ -228,29 +303,32 @@ service cloud.firestore {
         && isStaff()
         && sameSchool(resource.data.schoolCode)
         && (isAdmin() || canAccessSubject(resource.data.subject));
-      allow create: if signedIn() && (
-          (
-            isPlatformAdmin()
-            && request.resource.data.role in ['admin', 'teacher', 'student']
-          ) || (
-            isAdmin()
-            && sameSchool(request.resource.data.schoolCode)
-            && request.resource.data.role == 'student'
+      allow create: if canCreateFitnessProfile(userId) || (
+          signedIn()
+          && (
+            (
+              isPlatformAdmin()
+              && request.resource.data.role in ['admin', 'teacher', 'student']
+            ) || (
+              isAdmin()
+              && sameSchool(request.resource.data.schoolCode)
+              && request.resource.data.role == 'student'
+            )
           )
-        )
-        && request.resource.data.schoolCode is string
-        && request.resource.data.fullName is string
-        && request.resource.data.email is string
-        && request.resource.data.username is string
-        && request.resource.data.kioskEnabled == false
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.subjects is list
-        && request.resource.data.keys().hasOnly([
-          'schoolCode', 'role', 'email', 'username', 'fullName',
-          'studentNumber', 'className', 'subjects', 'kioskEnabled',
-          'createdBy', 'createdAt', 'updatedAt'
-        ])
-        && exists(/databases/$(database)/documents/schools/$(request.resource.data.schoolCode));
+          && request.resource.data.schoolCode is string
+          && request.resource.data.fullName is string
+          && request.resource.data.email is string
+          && request.resource.data.username is string
+          && request.resource.data.kioskEnabled == false
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.subjects is list
+          && request.resource.data.keys().hasOnly([
+            'schoolCode', 'role', 'email', 'username', 'fullName',
+            'studentNumber', 'className', 'subjects', 'kioskEnabled',
+            'createdBy', 'createdAt', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/schools/$(request.resource.data.schoolCode))
+        );
       allow delete: if false;
       allow update: if (
           signedIn()
@@ -280,7 +358,58 @@ service cloud.firestore {
         ) || (
           isPlatformAdmin()
           && request.resource.data.schoolCode == resource.data.schoolCode
+        ) || (
+          // Pengguna boleh mengubah profil olahraga miliknya sendiri, tetapi
+          // tidak dapat mengubah role, schoolCode, atau data administrasi CBT.
+          ownsUserPath(userId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fotoProfilBase64', 'tanggalLahir', 'jenisKelamin', 'bio',
+            'diperbaruiPada'
+          ])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['fotoProfilBase64'])
+            || !('fotoProfilBase64' in request.resource.data)
+            || (request.resource.data.fotoProfilBase64 is string
+              && request.resource.data.fotoProfilBase64.size() <= 716800))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['tanggalLahir'])
+            || (request.resource.data.tanggalLahir is string
+              && request.resource.data.tanggalLahir.size() == 10))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['jenisKelamin'])
+            || (request.resource.data.jenisKelamin is string
+              && request.resource.data.jenisKelamin.size() <= 30))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['bio'])
+            || (request.resource.data.bio is string
+              && request.resource.data.bio.size() <= 500))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['diperbaruiPada'])
+            || request.resource.data.diperbaruiPada == request.time)
         );
+
+      // Riwayat lari VoltStride lama tetap tersinkron per UID akun.
+      // Koleksi olahraga NOCT berikut juga bersifat privat per pengguna.
+      match /runSessions/{sessionId} {
+        allow get, list: if ownsUserPath(userId);
+        allow create: if ownsUserPath(userId)
+          && validRunSession(request.resource.data);
+        allow update: if ownsUserPath(userId)
+          && validRunSession(request.resource.data)
+          && request.resource.data.startedAt == resource.data.startedAt;
+        allow delete: if ownsUserPath(userId);
+      }
+
+      match /exercisePresets/{presetId} {
+        allow read, write: if ownsUserPath(userId);
+      }
+
+      match /workoutPlans/{planId} {
+        allow read, write: if ownsUserPath(userId);
+      }
+
+      match /workoutSessions/{sessionId} {
+        allow read, write: if ownsUserPath(userId);
+      }
+
+      match /nutritionPlans/{planId} {
+        allow read, write: if ownsUserPath(userId);
+      }
     }
 
     match /exams/{examId} {
