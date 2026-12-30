@@ -22,10 +22,13 @@ class AppVersionInfo {
 class AppVersionService {
   AppVersionService._();
 
+  /// Dokumen versi khusus NOCT. Versatile CBT tetap memakai `version`.
+  static const String configDocumentId = 'noctVersion';
+
   static Future<AppVersionInfo> fetchLatest() async {
     final snapshot = await FirebaseFirestore.instance
         .collection('appConfig')
-        .doc('version')
+        .doc(configDocumentId)
         .get(const GetOptions(source: Source.server));
 
     final data = snapshot.data();

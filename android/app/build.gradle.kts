@@ -19,7 +19,7 @@ val hasReleaseSigning = signingPropertiesFile.exists() &&
 // Konfigurasi signing release hanya dibuat jika keystore permanen tersedia.
 // Build debug tetap dapat dijalankan tanpa keystore release.
 android {
-    namespace = "com.versatile.cbt"
+    namespace = "com.bayunaufalr.noct"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -30,7 +30,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.versatile.cbt"
+        applicationId = "com.bayunaufalr.noct"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

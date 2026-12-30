@@ -1,50 +1,50 @@
 # Panduan signing key NOCT (Android)
 
-## Penting sebelum membuat key baru
+## Identitas aplikasi NOCT
 
-Android menerima pembaruan aplikasi hanya jika package/application ID dan sertifikat signing cocok dengan instalasi sebelumnya. Fondasi ini masih memakai `applicationId = com.versatile.cbt` untuk menjaga kemungkinan memperbarui CBT lama.
+- Package/Application ID NOCT: `com.bayunaufalr.noct`.
+- Package/Application ID Versatile CBT lama: `com.versatile.cbt`.
+- Keduanya adalah aplikasi Android berbeda dan dapat dipasang berdampingan.
+- Keystore Versatile CBT lama tidak diperlukan untuk menandatangani NOCT.
+- Buat satu keystore permanen khusus NOCT dan gunakan keystore yang sama untuk setiap pembaruan NOCT. Jika keystore NOCT hilang, pembaruan di atas instalasi NOCT yang sudah ada dapat terhalang.
 
-- Jika NOCT harus memperbarui aplikasi CBT yang sudah terpasang, gunakan **keystore CBT lama yang persis sama**. Membuat key baru akan membuat APK tidak bisa dipasang sebagai pembaruan untuk aplikasi lama.
-- VoltStride memiliki application ID berbeda (`com.example.voltstride`); satu APK NOCT tidak dapat menjadi pembaruan langsung untuk dua aplikasi Android berbeda.
-- Jika Anda memutuskan NOCT harus menjadi aplikasi baru, kita dapat mengganti applicationId sebelum rilis pertama. Putuskan sebelum mengirim APK kepada pengguna.
+## Buat key baru
 
-## Buat key baru (hanya jika NOCT memang instalasi baru)
-
-Simpan di drive D:, bukan di repository. Contoh PowerShell:
+Jalankan dari PowerShell pada laptop Windows yang memiliki Java `keytool`. Simpan key di drive D:, bukan di repository:
 
 ```powershell
 New-Item -ItemType Directory -Force "D:\NOCT\keys" | Out-Null
 keytool -genkeypair -v `
   -keystore "D:\NOCT\keys\noct-release.jks" `
-  -alias noct `
+  -alias noct-release `
   -keyalg RSA `
   -keysize 2048 `
   -validity 10000
 ```
 
-Simpan password, alias, dan file `.jks` di tempat privat yang aman. Jangan kirim password melalui chat dan jangan memasukkan file key ke ZIP/repository.
+Simpan password, alias, dan file `.jks` secara privat. Jangan kirim password melalui chat dan jangan commit file key ke repository.
 
-## GitHub Actions Secrets
+## Tambahkan GitHub Actions Secrets
 
-Ubah bytes ke Base64 pada PowerShell:
+Ubah file ke Base64 melalui PowerShell:
 
 ```powershell
 $bytes = [System.IO.File]::ReadAllBytes("D:\NOCT\keys\noct-release.jks")
 [Convert]::ToBase64String($bytes) | Set-Clipboard
 ```
 
-Tambahkan secrets berikut pada repository → Settings → Secrets and variables → Actions:
+Buka repository `bayunaufalr/noct` → Settings → Secrets and variables → Actions. Tambahkan:
 
-- `NOCT_KEYSTORE_BASE64`: nilai Base64 hasil perintah di atas.
+- `NOCT_KEYSTORE_BASE64`: isi Clipboard.
 - `NOCT_KEYSTORE_PASSWORD`: password keystore.
-- `NOCT_KEY_ALIAS`: `noct` atau alias yang Anda pilih.
+- `NOCT_KEY_ALIAS`: `noct-release`.
 - `NOCT_KEY_PASSWORD`: password private key.
 
-Workflow `Build NOCT Android` akan membuat `android/key.properties` sementara pada runner, membangun release APK, lalu mengunggah artifact `noct-release-apk`. File key dan `key.properties` tidak disimpan ke Git.
+Workflow Android akan membuat file signing sementara pada runner GitHub Actions. Jangan commit `android/key.properties` atau `android/app/noct-release.jks`.
 
-## Hasil build
+## Artifact
 
-- Tanpa secrets signing: workflow menghasilkan `noct-debug-apk` untuk pengujian.
-- Dengan semua secrets: workflow juga menghasilkan `noct-release-apk` yang ditandatangani.
+- Tanpa secrets signing: workflow hanya menghasilkan APK debug untuk pengujian.
+- Dengan seluruh secrets signing: workflow juga menghasilkan APK release bertanda tangan NOCT.
 
-Sebelum rilis final, lakukan backup keystore secara terenkripsi pada media privat yang Anda kuasai. Kehilangan key lama dapat menghalangi pembaruan aplikasi dengan identitas yang sama.
+Simpan setidaknya dua salinan backup keystore dan password di tempat privat yang aman. Jangan pernah membuat ulang key untuk update aplikasi yang sama.

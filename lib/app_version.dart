@@ -1,12 +1,12 @@
-/// Versi yang tertanam di dalam APK.
+/// Versi yang tertanam di dalam aplikasi NOCT.
 ///
-/// Setiap rilis wajib menaikkan buildNumber dan memperbarui versi di
-/// pubspec.yaml serta dokumen Firestore appConfig/version.
+/// Setiap rilis wajib menyelaraskan nilai ini dengan `version:` di
+/// `pubspec.yaml` dan dokumen Firestore `appConfig/noctVersion`.
 class AppVersion {
   AppVersion._();
 
-  static const String versionName = '2.4.0';
-  static const int buildNumber = 40;
+  static const String versionName = '2.4.1';
+  static const int buildNumber = 41;
 
   static bool matchesRemote({
     required String latestVersion,

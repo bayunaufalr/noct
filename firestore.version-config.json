@@ -1,5 +1,5 @@
 {
-  "latestVersion": "2.4.0",
-  "latestBuildNumber": 40,
-  "releaseNotes": "NOCT 2.4.0+40: identitas awal NOCT dan fondasi gabungan."
+  "latestVersion": "2.4.1",
+  "latestBuildNumber": 41,
+  "releaseNotes": "NOCT 2.4.1+41: application ID Android dipisahkan dari Versatile CBT agar dapat dipasang berdampingan."
 }

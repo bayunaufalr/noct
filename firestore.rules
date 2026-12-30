@@ -187,7 +187,9 @@ service cloud.firestore {
     }
 
     match /appConfig/{configId} {
-      allow get: if configId == 'version';
+      // Versatile CBT tetap membaca `version`; NOCT membaca `noctVersion`.
+      // Kedua dokumen hanya boleh dibaca dari klien, bukan ditulis oleh klien.
+      allow get: if configId in ['version', 'noctVersion'];
       allow list, create, update, delete: if false;
     }
 

@@ -1,71 +1,75 @@
 # Panduan Firebase dan Firestore NOCT
 
-## A. Project Firebase
+## 1. Project Firebase
 
-Fondasi ini diarahkan ke project `versatile-cbt` yang telah digunakan Versatile CBT. Jangan membuat project baru atau mengubah `.firebaserc` sebelum memastikan project tersebut masih menjadi backend yang benar. Jika tetap memakai project tersebut, data lama CBT tetap berada pada project yang sama.
+Fondasi NOCT memakai Firebase Project `versatile-cbt` supaya data CBT dan akun yang sudah ada dapat digunakan bersama. Jangan membuat project baru, menghapus aplikasi Firebase lama, atau menjalankan migrasi data sebelum ada rencana migrasi yang disetujui.
 
-## B. Periksa layanan yang aktif
+## 2. Identitas aplikasi Firebase
 
-Di Firebase Console project `versatile-cbt`:
+Daftarkan dua aplikasi di project `versatile-cbt`:
 
-1. Authentication → Sign-in method → aktifkan Email/Password.
-2. Firestore Database → pastikan database yang berisi koleksi CBT lama masih ada. Jangan menghapus database atau menjalankan migrasi destruktif.
-3. Project Settings → Your apps → pastikan aplikasi Android dengan package `com.versatile.cbt` tersedia. Gunakan App ID aplikasi itu bila memang aplikasi lama yang sama akan diperbarui.
-4. Tambahkan aplikasi Web dan catat Web App ID serta Auth domain-nya.
+- Android: package name `com.bayunaufalr.noct` (jangan memakai `com.versatile.cbt`).
+- Web: nickname `NOCT Web`.
 
-## C. GitHub Actions Secrets
+Versatile CBT yang lama tetap terdaftar sebagai aplikasi Android terpisah. Firebase Android App ID NOCT berbeda dari App ID Versatile CBT meskipun keduanya memakai project yang sama.
 
-Buka repository → Settings → Secrets and variables → Actions → New repository secret. Isi:
+Untuk Flutter Web, catat juga Auth domain dari konfigurasi Web Firebase. Gunakan nilai persis yang ditampilkan oleh Firebase, bukan menebak jika project memakai domain khusus.
 
-| Secret | Isi |
+## 3. GitHub Actions Secrets
+
+Buka repository `bayunaufalr/noct` → Settings → Secrets and variables → Actions → New repository secret. Nama secret harus sama persis:
+
+| Secret | Nilai |
 |---|---|
-| `NOCT_FIREBASE_API_KEY` | Web API key dari Firebase project |
-| `NOCT_FIREBASE_ANDROID_APP_ID` | Firebase App ID Android untuk `com.versatile.cbt` |
-| `NOCT_FIREBASE_WEB_APP_ID` | Firebase Web App ID |
-| `NOCT_FIREBASE_MESSAGING_SENDER_ID` | Sender ID |
+| `NOCT_FIREBASE_API_KEY` | API key pada Firebase Project Settings / konfigurasi aplikasi |
+| `NOCT_FIREBASE_ANDROID_APP_ID` | Firebase App ID untuk Android `com.bayunaufalr.noct` |
+| `NOCT_FIREBASE_WEB_APP_ID` | Firebase App ID untuk aplikasi Web `NOCT Web` |
+| `NOCT_FIREBASE_MESSAGING_SENDER_ID` | Sender ID dari Firebase Project Settings |
 | `NOCT_FIREBASE_PROJECT_ID` | `versatile-cbt` |
-| `NOCT_FIREBASE_AUTH_DOMAIN` | Biasanya `versatile-cbt.firebaseapp.com` |
-| `NOCT_FIREBASE_TOKEN` | Opsional, hanya jika ingin workflow deploy Hosting otomatis |
+| `NOCT_FIREBASE_AUTH_DOMAIN` | Auth domain yang ditampilkan pada konfigurasi Firebase Web |
 
-Nilai konfigurasi client Firebase dipakai untuk menghubungkan aplikasi, bukan sebagai pengganti Firestore Security Rules. Jangan pernah memasukkan Service Account JSON ke aplikasi Android/Web.
+Workflow Android memakai `NOCT_FIREBASE_ANDROID_APP_ID` dan meneruskannya sebagai `NOCT_FIREBASE_APP_ID` saat build. Workflow Web memakai `NOCT_FIREBASE_WEB_APP_ID`. Jangan menukar kedua App ID tersebut.
 
-## D. Deploy Rules dan Indexes
+Konfigurasi Firebase client (API key dan App ID) memang digunakan oleh aplikasi client. Keamanan data tetap ditentukan oleh Firebase Authentication dan Firestore Security Rules. Jangan pernah menaruh Service Account JSON atau private key di APK, Web, source code, atau chat.
 
-Sebelum deploy:
+## 4. Pemisahan dokumen version gate
 
-1. Ekspor/backup Firestore yang ada.
-2. Tinjau `firestore.rules` pada paket ini. Aturan tersebut berasal dari sistem CBT; jangan menganggapnya sudah mencakup semua koleksi olahraga yang akan ditambahkan.
-3. Pastikan struktur `users/{uid}` dan role yang ada di Firestore sesuai dengan kode aplikasi.
+Kedua aplikasi menggunakan satu Firebase Project, tetapi wajib memakai dokumen versi berbeda agar rilis NOCT tidak memblokir Versatile CBT lama:
 
-Dari root repository dengan Firebase CLI sudah login:
+- Versatile CBT: `appConfig/version` (jangan diubah oleh rilis NOCT).
+- NOCT: `appConfig/noctVersion`.
 
-```powershell
-firebase login
-firebase use versatile-cbt
-firebase deploy --only firestore:rules,firestore:indexes
+File `firestore.version-config.json` pada root repository adalah isi dokumen NOCT `appConfig/noctVersion`, bukan `appConfig/version`.
+
+Setelah aturan Firestore yang mengizinkan pembacaan `noctVersion` diterapkan, buat dokumen `appConfig/noctVersion` dari Firebase Console dengan field:
+
+- `latestVersion` — String `2.4.1`
+- `latestBuildNumber` — Number `41` (angka, bukan String)
+- `releaseNotes` — String sesuai file `firestore.version-config.json`
+
+Jangan mengubah `appConfig/version` milik Versatile CBT.
+
+## 5. Firestore Rules dan keselamatan data
+
+`firestore.rules` pada repository memuat aturan CBT yang menjadi dasar. Sebelum menerapkan seluruh file melalui CLI, bandingkan dengan Rules yang sedang aktif di Firebase Console. Deploy dari CLI mengganti aturan aktif untuk database yang dituju; jangan menimpa perubahan yang lebih baru di Console secara tidak sengaja.
+
+Perubahan yang diperlukan untuk pemisahan version gate hanya pada blok `/appConfig/{configId}`:
+
+```text
+allow get: if configId in ['version', 'noctVersion'];
+allow list, create, update, delete: if false;
 ```
 
-Deploy hanya setelah memeriksa diff aturan. Firestore Rules tidak mengubah data dokumen, tetapi aturan yang terlalu ketat dapat memblokir aplikasi; aturan yang terlalu longgar dapat membuka data pengguna.
+Pertahankan aturan koleksi lain yang sudah aktif. Setelah dipastikan tidak ada perubahan live yang hilang, deploy rules dan indexes memakai Firebase CLI dari root repository atau Firebase Console. Uji akses baca `appConfig/noctVersion` tanpa login dan pastikan klien tidak bisa menulis dokumen tersebut.
 
-## E. Build dan deploy Web
+**Penting:** Rules pada tahap ini masih merupakan Rules CBT. Aturan koleksi olahraga per pengguna belum ditambahkan karena struktur data olahraga belum dimigrasikan ke Firestore. Jangan menyimpan data olahraga cloud sampai rules kepemilikan `uid` ditambahkan dan diuji.
 
-```powershell
-flutter pub get
-flutter build web --release `
-  --dart-define=NOCT_FIREBASE_API_KEY="ISI_API_KEY" `
-  --dart-define=NOCT_FIREBASE_WEB_APP_ID="ISI_WEB_APP_ID" `
-  --dart-define=NOCT_FIREBASE_MESSAGING_SENDER_ID="ISI_SENDER_ID" `
-  --dart-define=NOCT_FIREBASE_PROJECT_ID="versatile-cbt" `
-  --dart-define=NOCT_FIREBASE_AUTH_DOMAIN="versatile-cbt.firebaseapp.com"
-firebase deploy --only hosting
-```
+## 6. Authentication Web
 
-Hosting mengambil file dari `build/web` sesuai `firebase.json`.
+Firebase Console → Authentication → Settings → Authorized domains. Saat Web di-deploy, pastikan domain Hosting NOCT (`versatile-cbt.web.app` atau domain final yang dipilih) ada di daftar Authorized domains. Jangan menambahkan domain yang tidak Anda miliki.
 
-## F. Panel admin Streamlit
+Pastikan Sign-in method Email/Password diaktifkan jika login NOCT memang memakai metode itu.
 
-Folder `admin_panel/` adalah utilitas admin CBT terpisah. Jika digunakan, Service Account hanya boleh disimpan pada lingkungan server/admin yang privat, contohnya `admin_panel/.streamlit/secrets.toml` (file ini sudah di-ignore Git). Jangan commit atau menaruhnya di APK/Web. Untuk key yang pernah terekspos, cabut di Google Cloud IAM lalu buat pengganti.
+## 7. Hosting Web
 
-## G. Data olahraga
-
-Sumber VoltStride asli disimpan di `legacy_sources/voltstride_original/`. Koleksi olahraga belum otomatis aktif dari Rules CBT. Saat model Firestore olahraga ditetapkan, tambahkan aturan terpisah yang membatasi dokumen berdasarkan `request.auth.uid` dan lakukan pengujian Rules sebelum data dipakai.
+Workflow `build-web.yml` saat ini membuat artifact `noct-web`. Deploy Hosting hanya berjalan bila `NOCT_FIREBASE_TOKEN` tersedia. Untuk tahap awal, bangun artifact lebih dahulu; konfigurasi deployment aman dapat ditambahkan sesudah secret service-account / deployment identity dibuat dengan izin minimum. Jangan menggunakan Service Account JSON di aplikasi client.
