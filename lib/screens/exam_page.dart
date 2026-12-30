@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;\nimport 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_theme.dart';
@@ -107,7 +108,7 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
   Future<void> _enterExamImmersiveMode() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    await SystemChrome.setSystemUIOverlayStyle(
+    SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         systemNavigationBarColor: Colors.transparent,
@@ -121,7 +122,7 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
   Future<void> _restoreSystemUi() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    await SystemChrome.setSystemUIOverlayStyle(
+    SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         systemNavigationBarColor: Colors.transparent,
