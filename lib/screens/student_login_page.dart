@@ -1,6 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../app_branding.dart';
+import '../features/account/account_service.dart';
+import '../features/account/sport_registration_page.dart';
 import '../services/backend_service.dart';
 import '../services/noct_account_service.dart';
 
@@ -102,6 +105,43 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
     }
   }
 
+  Future<void> _forgotPassword() async {
+    final controller = TextEditingController(text: _emailController.text.trim());
+    final email = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Atur ulang password'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(labelText: 'Email akun'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Kirim tautan')),
+        ],
+      ),
+    );
+    final normalized = email?.trim() ?? '';
+    controller.dispose();
+    if (normalized.isEmpty) return;
+    try {
+      await AccountService.kirimLinkAturUlangSandi(normalized);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Jika email terdaftar, tautan reset password akan dikirim. Periksa Inbox dan Spam.')));
+    } on FirebaseAuthException catch (error) {
+      if (mounted) setState(() => _error = pesanErrorAkun(error));
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<void> _openRegistration() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const SportRegistrationPage()),
+    );
+  }
+
   void _showAddAccount() {
     setState(() {
       _showLoginForm = true;
@@ -114,8 +154,9 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
   @override
   Widget build(BuildContext context) {
     final hasAccounts = _accounts.isNotEmpty;
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F7),
+      backgroundColor: colors.surfaceContainerLow,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -125,7 +166,7 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: colors.surface,
                   borderRadius: BorderRadius.circular(22),
                   boxShadow: const [
                     BoxShadow(
@@ -178,6 +219,8 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
                           label: const Text('Tambah akun lain'),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      SizedBox(width: double.infinity, child: TextButton.icon(onPressed: _busy ? null : _openRegistration, icon: const Icon(Icons.person_add_alt_1), label: const Text('Buat akun Olahraga NOCT'))),
                     ] else ...[
                       if (hasAccounts)
                         Align(
@@ -243,12 +286,28 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
                         child: FilledButton(
                           onPressed: _busy ? null : _login,
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF426F78),
+                            backgroundColor: colors.primary,
                             minimumSize: const Size.fromHeight(49),
                           ),
                           child: _busy
                               ? const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                               : Text(hasAccounts ? 'SIMPAN DAN MASUK' : 'MASUK'),
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _busy ? null : _forgotPassword,
+                          child: const Text('Lupa password?'),
+                        ),
+                      ),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : _openRegistration,
+                          icon: const Icon(Icons.person_add_alt_1),
+                          label: const Text('Buat akun Olahraga NOCT'),
                         ),
                       ),
                     ],
@@ -276,13 +335,13 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
       margin: const EdgeInsets.only(bottom: 9),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(13),
-        side: const BorderSide(color: Color(0xFFE1E7EA)),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: ListTile(
         onTap: _busy ? null : () => _chooseAccount(account),
         leading: CircleAvatar(
-          backgroundColor: const Color(0xFFE7F0F1),
-          child: Text(initial, style: const TextStyle(color: Color(0xFF315A63), fontWeight: FontWeight.w800)),
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+          child: Text(initial, style: TextStyle(color: Theme.of(context).colorScheme.onPrimaryContainer, fontWeight: FontWeight.w800)),
         ),
         title: Text(account.displayName.isEmpty ? account.email : account.displayName, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text('${account.email}${account.role.isEmpty ? '' : ' • ${_roleName(account.role)}'}', style: const TextStyle(fontSize: 11)),
@@ -295,6 +354,8 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
     switch (role) {
       case 'student':
         return 'Siswa';
+      case 'fitness_user':
+        return 'Olahraga';
       case 'teacher':
         return 'Guru';
       case 'admin':

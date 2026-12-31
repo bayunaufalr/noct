@@ -8,5 +8,5 @@ class AppBranding {
   static const String appName = 'NOCT';
   static const String tagline = 'Belajar dan Olahraga';
   static const String fallbackSchoolName = 'Sekolah';
-  static const String logoAsset = 'assets/app_logo.png';
+  static const String logoAsset = 'assets/noct_mark.png';
 }

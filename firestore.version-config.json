@@ -1,5 +1,6 @@
 {
-  "latestVersion": "2.4.3",
-  "latestBuildNumber": 43,
-  "releaseNotes": "NOCT 2.4.3+43: mode Belajar/Olahraga, sesi login persisten, dan pengelolaan beberapa akun."
+  "documentPath": "appConfig/noctVersion",
+  "latestVersion": "2.4.4",
+  "latestBuildNumber": 44,
+  "releaseNotes": "NOCT 2.4.4+44: integrasi modul VoltStride, tema Olahraga maroon, navigasi ringkas, dan pengelolaan akun."
 }

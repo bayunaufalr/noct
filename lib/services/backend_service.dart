@@ -48,7 +48,7 @@ class BackendService {
     'role': data['role'],
     'username': data['username'],
     'email': data['email'],
-    'full_name': data['fullName'],
+    'full_name': data['fullName'] ?? data['nama'],
     'student_number': data['studentNumber'],
     'class_name': data['className'],
     'avatar_url': data['avatarUrl'],

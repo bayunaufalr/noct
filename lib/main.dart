@@ -1,17 +1,24 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:kiosk_mode/kiosk_mode.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 import 'app_branding.dart';
 import 'app_theme.dart';
 import 'firebase_options.dart';
+import 'services/app_language_service.dart';
 import 'services/noct_account_service.dart';
 import 'services/noct_mode_service.dart';
+import 'theme/volt_theme.dart';
 import 'widgets/app_version_gate.dart';
 import 'widgets/blue_status_bar.dart';
 import 'widgets/noct_auth_gate.dart';
+import 'widgets/noct_splash_gate.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -109,12 +116,17 @@ Future<void> main() async {
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   await initializeDateFormatting('id_ID');
+  await loadVoltThemeMode();
+  await AppLanguageService.load();
+  await NoctModeController.initialize();
+  if (kIsWeb) {
+    databaseFactory = databaseFactoryFfiWeb;
+  }
 
   var firebaseReady = false;
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
     await NoctAccountService.initialize();
-    await NoctModeController.initialize();
     firebaseReady = true;
   } catch (error) {
     debugPrint('Firebase belum terkonfigurasi: $error');
@@ -129,8 +141,17 @@ class NoctApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return ValueListenableBuilder<Locale>(
+      valueListenable: AppLanguageService.localeNotifier,
+      builder: (context, locale, _) => MaterialApp(
       navigatorKey: appNavigatorKey,
+      locale: locale,
+      supportedLocales: const [Locale('id'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       title: AppBranding.appName,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -148,23 +169,28 @@ class NoctApp extends StatelessWidget {
           focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: const BorderSide(color: warnaUtama, width: 1.5)),
         ),
       ),
-      builder: (context, child) => Column(
-        children: [
-          Expanded(
-            child: onlineReady
-                ? AppVersionGate(child: child ?? const SizedBox.shrink())
-                : child ?? const SizedBox.shrink(),
-          ),
-          const BlueStatusBar(
-            showExit: true,
-            onExit: _requestApplicationExit,
-            onBack: _goBack,
-          ),
-        ],
+      builder: (context, child) => ValueListenableBuilder<NoctAppMode>(
+        valueListenable: NoctModeController.mode,
+        builder: (context, activeMode, _) => Column(
+          children: [
+            Expanded(
+              child: onlineReady
+                  ? AppVersionGate(child: child ?? const SizedBox.shrink())
+                  : child ?? const SizedBox.shrink(),
+            ),
+            if (activeMode == NoctAppMode.learning)
+              const BlueStatusBar(
+                showExit: true,
+                onExit: _requestApplicationExit,
+                onBack: _goBack,
+              ),
+          ],
+        ),
       ),
-      home: onlineReady
-          ? const NoctAuthGate()
-          : const SetupRequiredPage(),
+      home: NoctSplashGate(
+        child: onlineReady ? const NoctAuthGate() : const SetupRequiredPage(),
+      ),
+      ),
     );
   }
 }

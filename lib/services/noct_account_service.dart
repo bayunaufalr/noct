@@ -188,6 +188,32 @@ class NoctAccountService {
     }
   }
 
+  /// Membuat akun baru pada FirebaseApp terpisah jika perangkat sudah
+  /// menyimpan akun lain. Ini menjaga sesi akun yang sedang aktif tetap utuh.
+  static Future<UserCredential> createAccountWithPassword({
+    required String email,
+    required String password,
+  }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail.isEmpty || password.isEmpty) {
+      throw ArgumentError('E-mail dan password wajib diisi.');
+    }
+    final existing = _savedAccounts.where(
+      (account) => account.email.toLowerCase() == normalizedEmail,
+    );
+    final appName = existing.isNotEmpty
+        ? existing.first.appName
+        : (_savedAccounts.isEmpty && FirebaseAuth.instance.currentUser == null
+            ? Firebase.app().name
+            : _appNameForEmail(normalizedEmail));
+    final app = await _findOrCreateApp(appName);
+    await _setActiveApp(app, notify: false);
+    return auth.createUserWithEmailAndPassword(
+      email: normalizedEmail,
+      password: password,
+    );
+  }
+
   /// Mengaktifkan akun yang sesi Firebase-nya masih tersimpan di perangkat.
   /// Mengembalikan false jika akun pernah logout / sesi tidak lagi tersedia.
   static Future<bool> activateSavedAccount(

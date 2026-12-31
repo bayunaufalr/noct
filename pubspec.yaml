@@ -1,12 +1,15 @@
 name: noct
 description: NOCT - platform belajar dan olahraga.
 publish_to: "none"
-version: 2.4.3+43
+version: 2.4.4+44
 environment:
   sdk: ">=3.9.0 <4.0.0"
 
 dependencies:
+  archive: ^4.8.3
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
   cupertino_icons: ^1.0.8
   firebase_core: ^4.0.0
@@ -20,6 +23,20 @@ dependencies:
   http: ^1.6.0
   flutter_math_fork: ^0.7.4
   file_picker: ^13.6.3
+  cross_file: ^0.3.5+5
+  image: ^4.5.4
+  geolocator: ^13.0.2
+  url_launcher: ^6.3.1
+  path: ^1.9.1
+  sqflite: ^2.4.4+1
+  sqflite_common_ffi_web: ^1.3.2
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+  permission_handler: ^12.0.3
+  flutter_local_notifications: ^19.5.0
+  timezone: ^0.10.1
+  pedometer: ^4.2.0
+  share_plus: ^13.3.1
   shared_preferences: ^2.5.3
   shared_preferences_android: ">=2.4.28 <2.5.0"
 
@@ -32,4 +49,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/app_logo.png
+    - assets/noct_mark.png
     - assets/avatar_default.png
+    - assets/voltstride_splash.png

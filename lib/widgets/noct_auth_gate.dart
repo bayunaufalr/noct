@@ -8,6 +8,7 @@ import '../screens/student_login_page.dart';
 import '../services/backend_service.dart';
 import '../services/noct_account_service.dart';
 import '../services/noct_mode_service.dart';
+import '../theme/volt_theme.dart';
 
 class NoctAuthGate extends StatelessWidget {
   const NoctAuthGate({super.key});
@@ -29,7 +30,19 @@ class NoctAuthGate extends StatelessWidget {
             }
             final user = snapshot.data;
             if (user == null) {
-              return const StudentLoginPage();
+              return ValueListenableBuilder<NoctAppMode>(
+                valueListenable: NoctModeController.mode,
+                builder: (context, mode, _) {
+                  final brightness = MediaQuery.platformBrightnessOf(context);
+                  final theme = mode == NoctAppMode.sport
+                      ? buildVoltTheme(brightness: brightness)
+                      : Theme.of(context);
+                  return Theme(
+                    data: theme,
+                    child: const StudentLoginPage(),
+                  );
+                },
+              );
             }
             return _AuthenticatedEntry(
               key: ValueKey('${NoctAccountService.activeAppName}:${user.uid}'),

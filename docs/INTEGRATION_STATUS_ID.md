@@ -1,21 +1,21 @@
-# Catatan integrasi modul (internal proyek)
+# Status integrasi NOCT
 
-## Fondasi aktif saat ini
+## Shell aplikasi utama
+- `NoctAuthGate` mengarahkan akun berdasarkan profil dan mode yang dipilih.
+- Mode Olahraga memiliki shell lima tab ala VoltStride.
+- Mode Belajar mempertahankan dashboard dan fungsi CBT.
+- Mode aktif disimpan lokal agar tetap diingat saat aplikasi dibuka kembali.
+- Akun tersimpan memakai instance Firebase Auth bernama per akun; password tidak disimpan.
 
-Proyek Flutter root berisi fondasi aplikasi CBT NOCT, autentikasi dan role CBT, layar siswa/admin, pemeriksaan versi, layanan backend CBT, aturan Firestore, serta pengamanan layar ujian dari sumber Versatile CBT.
+## Modul VoltStride di proyek utama
+Semua file Dart VoltStride yang bukan halaman Firebase setup/login/splash lama sudah tersedia di `lib/features/`, `lib/screens/`, `lib/services/`, `lib/models/`, dan `lib/theme/`. Login dan Firebase setup dialihkan ke layanan NOCT bersama; splash diganti splash NOCT. Native HR BLE, step events, alarm/reminder, settings, dan ekspor file diintegrasikan pada MainActivity NOCT.
 
-## Sumber VoltStride yang dipertahankan
+## Modul CBT dipertahankan
+Dashboard siswa, admin/guru, exam engine, question input/content, version gate, school roles, assignment, notification, discussion, monitoring, access logging, kiosk/immersive exam, admin workspace, dan panel Streamlit dipertahankan. Firestore Rules dari PATCH 07 tetap memisahkan data olahraga per UID.
 
-`legacy_sources/voltstride_original/` memuat sumber VoltStride yang diunggah, termasuk fitur lari/GPS, rute, detak jantung, langkah, histori, Strava export, personal records, reminder, serta model dan service rencana latihan. Sumber ini belum dicampur ke `lib/` root karena memiliki entrypoint, autentikasi, plugin native, dan service yang perlu diintegrasikan secara terencana.
-
-## Pekerjaan integrasi yang belum selesai
-
-1. Satu AuthGate: satukan sesi Firebase CBT dan VoltStride menjadi satu UID NOCT, pertahankan role CBT dan profil latihan.
-2. Shell mode: switch Belajar/Olahraga pada area Saya; arahkan role siswa/guru/admin sesuai akses.
-3. Olahraga: port fitur VoltStride ke `lib/features/sport/` dan tambahkan tujuan, latihan beban, alat/tanpa alat, preset custom, planner mingguan, timer/checklist, dan nutrisi.
-4. Android native: gabungkan channel sensor, alarm, share/export VoltStride dengan channel keamanan CBT dalam satu MainActivity, tanpa selalu menyembunyikan system bars.
-5. Web: pastikan setiap plugin kompatibel Web atau beri implementasi web/fallback; uji fitur browser.
-6. Firestore: rancang koleksi olahraga dengan ownership per UID dan rules teruji; jangan memperlebar rules CBT secara umum.
-7. Regresi: jalankan seluruh tes lama VoltStride dan CBT setelah modul dipindahkan.
-
-Jangan menghapus `legacy_sources/` sampai semua fitur telah dipindahkan, diuji pada Android dan Web, dan pengguna menyetujui hasilnya.
+## Status pengujian
+- Patch ini belum dijalankan pada Flutter SDK dalam lingkungan pembuat ZIP.
+- Pengguna perlu menjalankan `flutter pub get`, `flutter analyze`, dan `flutter test`.
+- Build APK dan Web dilakukan melalui GitHub Actions saja.
+- BLE, pedometer, native reminder, GPS background, kiosk dan security native harus diuji pada perangkat Android nyata.
+- Web perlu diuji pada workflow Web terpisah.
