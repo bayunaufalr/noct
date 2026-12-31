@@ -44,16 +44,16 @@ class BackendService {
     String uid,
   ) => {
     'user_id': uid,
-    'school_code': data['schoolCode'],
+    'school_code': data['schoolCode'] ?? data['school_code'],
     'role': data['role'],
     'username': data['username'],
     'email': data['email'],
-    'full_name': data['fullName'] ?? data['nama'],
-    'student_number': data['studentNumber'],
-    'class_name': data['className'],
-    'avatar_url': data['avatarUrl'],
+    'full_name': data['fullName'] ?? data['full_name'] ?? data['nama'],
+    'student_number': data['studentNumber'] ?? data['student_number'],
+    'class_name': data['className'] ?? data['class_name'],
+    'avatar_url': data['avatarUrl'] ?? data['avatar_url'],
     'kiosk_enabled': data['kioskEnabled'] == true,
-    'subjects': List<String>.from(data['subjects'] ?? const []),
+    'subjects': List<String>.from(data['subjects'] ?? data['mata_pelajaran'] ?? const []),
     'school_name': data['schoolName'] ?? 'Sekolah',
     'school_logo_url': data['schoolLogoUrl'],
     'school_tagline': data['schoolTagline'] ?? 'Sistem Ujian Digital',
@@ -116,17 +116,19 @@ class BackendService {
         );
       }
 
-      final schoolCode = (profile['schoolCode']?.toString() ?? '')
-          .trim()
-          .toUpperCase();
+      final schoolCode = (profile['schoolCode'] ?? profile['school_code'])
+              ?.toString()
+              .trim()
+              .toUpperCase() ??
+          '';
       if (schoolRoles.contains(role) && schoolCode.isEmpty) {
         throw Exception(
           'Profil sekolah akun ini belum lengkap. Hubungi administrator sekolah.',
         );
       }
+      final assignedSubjects = profile['subjects'] ?? profile['mata_pelajaran'];
       if (role == 'teacher' &&
-          (profile['subjects'] is! List ||
-              (profile['subjects'] as List).isEmpty)) {
+          (assignedSubjects is! List || assignedSubjects.isEmpty)) {
         throw Exception(
           'Akun guru belum diberi mata pelajaran. Hubungi Administrator.',
         );
@@ -157,6 +159,8 @@ class BackendService {
 
       final appProfile = _profileToApp(profile, user.uid);
       appProfile['school_code'] = schoolCode;
+      appProfile['class_name'] = profile['className'] ?? profile['class_name'] ?? appProfile['class_name'];
+      appProfile['subjects'] = assignedSubjects ?? appProfile['subjects'];
       appProfile['is_platform_admin'] = isPlatformAdmin;
       appProfile['is_fitness_user'] = isFitnessUser;
       appProfile['school_name'] = schoolData['schoolName']?.toString().trim().isNotEmpty == true
@@ -271,11 +275,11 @@ class BackendService {
     final role = data['role']?.toString() ?? '';
     final isPlatformAdmin = role == 'platform_admin';
     final isFitnessUser = role == 'fitness_user';
+    final storedSchoolCode = (data['schoolCode'] ?? data['school_code'])
+        ?.toString() ?? '';
     final schoolCode = isPlatformAdmin
-        ? (_activePlatformSchoolCode ?? data['schoolCode']?.toString() ?? '')
-            .trim()
-            .toUpperCase()
-        : (data['schoolCode']?.toString() ?? '').trim().toUpperCase();
+        ? (_activePlatformSchoolCode ?? storedSchoolCode).trim().toUpperCase()
+        : storedSchoolCode.trim().toUpperCase();
 
     if (schoolCode.isEmpty &&
         !isPlatformAdmin &&
@@ -305,6 +309,8 @@ class BackendService {
 
     final profile = _profileToApp(data, user.uid);
     profile['school_code'] = schoolCode;
+    profile['class_name'] = data['className'] ?? data['class_name'] ?? profile['class_name'];
+    profile['subjects'] = data['subjects'] ?? data['mata_pelajaran'] ?? profile['subjects'];
     profile['is_platform_admin'] = isPlatformAdmin;
     profile['is_fitness_user'] = isFitnessUser;
     profile['school_name'] =
@@ -1031,10 +1037,13 @@ class BackendService {
     }
 
     final requestedCode = (requestedSchoolCode ?? '').trim().toUpperCase();
-    final storedCode = (data['schoolCode']?.toString() ?? '')
+    final storedCode = (data['schoolCode'] ?? data['school_code'])
+        ?.toString()
         .trim()
-        .toUpperCase();
+        .toUpperCase() ?? '';
     final profile = {'uid': user.uid, ...data};
+    profile['subjects'] = data['subjects'] ?? data['mata_pelajaran'] ?? const <String>[];
+    profile['className'] = data['className'] ?? data['class_name'];
 
     if (data['role'] == 'platform_admin') {
       // Gunakan tenant yang benar-benar sedang ditampilkan di halaman admin.
@@ -1199,8 +1208,8 @@ class BackendService {
 
       // Gunakan nilai mentah agar tipe String/angka dan spasi tetap sama
       // dengan nilai yang dibaca Firestore Rules dari dokumen profil.
-      final profileSchoolCode = profile['schoolCode'];
-      final profileClassName = profile['className'];
+      final profileSchoolCode = profile['schoolCode'] ?? profile['school_code'];
+      final profileClassName = profile['className'] ?? profile['class_name'];
       if (profileSchoolCode == null ||
           profileSchoolCode.toString().trim().isEmpty ||
           profileClassName is! String ||
@@ -1300,10 +1309,11 @@ class BackendService {
     if (dueAt is Timestamp && DateTime.now().isAfter(dueAt.toDate())) {
       throw StateError('Tenggat pengumpulan tugas sudah berakhir.');
     }
-    final targetClasses = List<String>.from(
-      assignment['targetClasses'] ?? const [],
-    );
-    if (!targetClasses.contains(profile['className'])) {
+    final rawTargetClasses =
+        assignment['targetClasses'] ?? assignment['target_classes'] ?? const [];
+    final targetClasses = List<String>.from(rawTargetClasses as List);
+    final studentClass = profile['className'] ?? profile['class_name'];
+    if (studentClass is! String || !targetClasses.contains(studentClass)) {
       throw StateError('Tugas ini bukan untuk kelas Anda.');
     }
     final configuredMaxAttachments =
@@ -1503,7 +1513,7 @@ class BackendService {
         .doc(roomId)
         .collection('messages')
         .add({
-          'schoolCode': profile['schoolCode'],
+          'schoolCode': profile['schoolCode'] ?? profile['school_code'],
           'authorId': user.uid,
           'authorName': profile['fullName'] ?? profile['email'] ?? 'Pengguna',
           'authorRole': profile['role'] ?? 'student',

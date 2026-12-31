@@ -21,7 +21,7 @@ class StudentCommunicationPage extends StatelessWidget {
       length: 3,
       initialIndex: selectedTab,
       child: Scaffold(
-        backgroundColor: warnaLatar,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           title: const Text('Informasi & Komunikasi'),
           bottom: const TabBar(
@@ -73,7 +73,7 @@ class _AssignmentList extends StatelessWidget {
             final doc = docs[index];
             final data = doc.data();
             return Card(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               elevation: 0,
               child: ListTile(
                 leading: const CircleAvatar(
@@ -91,7 +91,7 @@ class _AssignmentList extends StatelessWidget {
                 onTap: () => showModalBottomSheet<void>(
                   context: context,
                   isScrollControlled: true,
-                  backgroundColor: Colors.white,
+                  backgroundColor: Theme.of(context).colorScheme.surface,
                   builder: (_) =>
                       _AssignmentDetail(assignment: {'id': doc.id, ...data}),
                 ),
@@ -175,7 +175,7 @@ class _AssignmentDetailState extends State<_AssignmentDetail> {
               const SizedBox(height: 5),
               Text(
                 '${widget.assignment['subject'] ?? 'Umum'} • ${widget.assignment['createdByName'] ?? 'Guru'}',
-                style: const TextStyle(color: Colors.black54),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 14),
               Text(widget.assignment['description']?.toString() ?? '-'),
@@ -234,9 +234,12 @@ class _AssignmentDetailState extends State<_AssignmentDetail> {
                           isPastDue ? 'Tenggat berakhir' : 'Kirim jawaban',
                         ),
                       ),
-                      const Text(
+                      Text(
                         'Pengumpulan saat ini berupa jawaban teks. Lampiran file belum diaktifkan.',
-                        style: TextStyle(fontSize: 11, color: Colors.black54),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   );
@@ -277,10 +280,10 @@ class _NotificationList extends StatelessWidget {
           itemBuilder: (context, index) {
             final data = docs[index].data();
             return Card(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               elevation: 0,
               child: ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.notifications_active_outlined,
                   color: warnaUtama,
                 ),
@@ -330,7 +333,7 @@ class _DiscussionRoomList extends StatelessWidget {
             final doc = docs[index];
             final data = doc.data();
             return Card(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               elevation: 0,
               child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.forum_outlined)),
@@ -444,7 +447,9 @@ class _DiscussionRoomPageState extends State<_DiscussionRoomPage> {
                         margin: const EdgeInsets.symmetric(vertical: 4),
                         padding: const EdgeInsets.all(11),
                         decoration: BoxDecoration(
-                          color: mine ? const Color(0xFFE5EEFF) : Colors.white,
+                          color: mine
+                              ? Theme.of(context).colorScheme.primaryContainer
+                              : Theme.of(context).colorScheme.surfaceContainerHigh,
                           borderRadius: BorderRadius.circular(13),
                         ),
                         child: Column(
@@ -462,9 +467,9 @@ class _DiscussionRoomPageState extends State<_DiscussionRoomPage> {
                             const SizedBox(height: 3),
                             Text(
                               _formatDate(data['createdAt']),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 9,
-                                color: Colors.black45,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],

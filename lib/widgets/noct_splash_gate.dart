@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../app_theme.dart';
 
 /// Menampilkan identitas NOCT sebentar sambil halaman autentikasi disiapkan.
 /// Konten utama tetap dibangun di belakang splash agar sesi tidak terlambat.
@@ -55,7 +54,7 @@ class _NoctSplashGateState extends State<NoctSplashGate>
         Offstage(offstage: _showSplash, child: TickerMode(enabled: !_showSplash, child: widget.child)),
         if (_showSplash)
           Scaffold(
-            backgroundColor: const Color(0xFFF7F5F1),
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             body: SafeArea(
               child: Center(
                 child: FadeTransition(
@@ -69,15 +68,15 @@ class _NoctSplashGateState extends State<NoctSplashGate>
                           width: 92,
                           height: 92,
                           decoration: BoxDecoration(
-                            color: warnaOlahraga,
+                            color: Theme.of(context).colorScheme.primary,
                             borderRadius: BorderRadius.circular(24),
                           ),
-                          child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 58),
+                          child: Icon(Icons.bolt_rounded, color: Theme.of(context).colorScheme.onPrimary, size: 58),
                         ),
                         const SizedBox(height: 18),
-                        const Text('NOCT', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 5, color: Color(0xFF4D1D2A))),
+                        Text('NOCT', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 5, color: Theme.of(context).colorScheme.onSurface)),
                         const SizedBox(height: 5),
-                        const Text('BELAJAR  •  OLAHRAGA', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 2, color: Color(0xFF766A6B))),
+                        Text('BELAJAR  •  OLAHRAGA', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 2, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       ],
                     ),
                   ),

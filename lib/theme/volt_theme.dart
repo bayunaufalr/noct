@@ -65,11 +65,11 @@ class VoltWarna {
 
   // Aksen hitam-putih dibalik agar tetap kontras pada kedua tema.
   static Color get aksen => _gelap
-      ? const Color(0xFFD9A7B2)
-      : const Color(0xFF702B3B);
+      ? const Color(0xFFF2F1ED)
+      : const Color(0xFF202124);
   static Color get aksenGelap => _gelap
-      ? const Color(0xFF702B3B)
-      : const Color(0xFF4D1D2A);
+      ? const Color(0xFFD8D7D2)
+      : const Color(0xFF111214);
   static Color get hijau => _gelap
       ? const Color(0xFFD2D2CF)
       : const Color(0xFF555659);
@@ -116,27 +116,27 @@ ThemeData buildVoltTheme({Brightness brightness = Brightness.light}) {
       ? const Color(0xFF414245)
       : const Color(0xFFD6D3CC);
   final Color aksen = gelap
-      ? const Color(0xFFD9A7B2)
-      : const Color(0xFF702B3B);
+      ? const Color(0xFFF2F1ED)
+      : const Color(0xFF202124);
   final Color teksDiAksen = gelap
-      ? const Color(0xFF24171A)
+      ? const Color(0xFF202124)
       : Colors.white;
   final Color aksenGelap = gelap
-      ? const Color(0xFF702B3B)
-      : const Color(0xFF4D1D2A);
+      ? const Color(0xFFD8D7D2)
+      : const Color(0xFF111214);
   final Color aksenLembut = gelap
-      ? const Color(0xFF3B252B)
-      : const Color(0xFFF0E3E6);
+      ? const Color(0xFF343536)
+      : const Color(0xFFE8E7E2);
 
   final ColorScheme skema = ColorScheme.fromSeed(
     seedColor: aksen,
     brightness: brightness,
   ).copyWith(
     primary: aksen,
-    onPrimary: gelap ? const Color(0xFF24171A) : Colors.white,
+    onPrimary: gelap ? const Color(0xFF202124) : Colors.white,
     primaryContainer: aksenLembut,
     onPrimaryContainer: aksenGelap,
-    secondary: gelap ? const Color(0xFFD9B6BE) : const Color(0xFF8A5260),
+    secondary: gelap ? const Color(0xFFCAC9C4) : const Color(0xFF65666A),
     onSecondary: permukaan,
     secondaryContainer: permukaanLembut,
     onSecondaryContainer: teks,
@@ -323,7 +323,7 @@ ThemeData buildVoltTheme({Brightness brightness = Brightness.light}) {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: latar,
-      indicatorColor: gelap ? const Color(0xFF4D1D2A) : const Color(0xFFF0DDE2),
+      indicatorColor: permukaanLembut,
       indicatorShape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.zero,
       ),

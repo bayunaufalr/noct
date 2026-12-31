@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../app_theme.dart';
 
 class ExamDetailSheet extends StatefulWidget {
   const ExamDetailSheet({
@@ -83,10 +82,10 @@ class _ExamDetailSheetState extends State<ExamDetailSheet> {
                       IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
                     ],
                   ),
-                  Text(exam['subject'] as String? ?? '', style: const TextStyle(color: Colors.black54)),
-                  Text('Pembuat soal: ${exam['created_by_name'] ?? 'Guru/Admin'}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                  Text(exam['subject'] as String? ?? '', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  Text('Pembuat soal: ${exam['created_by_name'] ?? 'Guru/Admin'}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                   if (exam['use_irt'] == true)
-                    const Text('Sistem penilaian: IRT Rasch 1PL', style: TextStyle(color: Colors.black54, fontSize: 12)),
+                    Text('Sistem penilaian: IRT Rasch 1PL', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                   const SizedBox(height: 16),
                   Text(exam['instructions'] as String? ?? 'Pilih jawaban yang benar.', style: const TextStyle(height: 1.5)),
                   const SizedBox(height: 20),
@@ -99,17 +98,17 @@ class _ExamDetailSheetState extends State<ExamDetailSheet> {
                   _detailRow('Berakhir', dateFormat.format(_endsAt)),
                   _detailRow('Kiosk Mode', exam['require_kiosk'] == true ? 'Wajib' : 'Tidak diwajibkan'),
                   if (exam['require_kiosk'] == true && !widget.kioskEnabled)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 12),
-                      child: Text('Aktifkan preferensi Kiosk Mode pada tab Profil sebelum mengikuti ujian ini.', style: TextStyle(color: Colors.red, fontSize: 12)),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text('Aktifkan preferensi Kiosk Mode pada tab Saya sebelum mengikuti ujian ini.', style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
                     ),
                   const SizedBox(height: 16),
-                  const Text('Pastikan koneksi internet stabil selama mengerjakan tes.', style: TextStyle(color: Color(0xFF9A7930), fontSize: 12)),
+                  Text('Pastikan koneksi internet stabil selama mengerjakan tes.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                   if (_hasPassword) ...[
                     const SizedBox(height: 24),
                     const Text('Password Tes', style: TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 5),
-                    const Text('Password ini merupakan pemeriksaan dasar pada edisi Firebase Spark.', style: TextStyle(fontSize: 10, color: Colors.black54)),
+                    Text('Password ini merupakan pemeriksaan dasar pada edisi Firebase Spark.', style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _passwordController,
@@ -119,7 +118,7 @@ class _ExamDetailSheetState extends State<ExamDetailSheet> {
                   ],
                   if (_error != null) ...[
                     const SizedBox(height: 10),
-                    Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+                    Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
                   ],
                   const SizedBox(height: 24),
                   SizedBox(
@@ -127,17 +126,17 @@ class _ExamDetailSheetState extends State<ExamDetailSheet> {
                     height: 52,
                     child: FilledButton(
                       onPressed: _busy || !canStart || (exam['require_kiosk'] == true && !widget.kioskEnabled) ? null : _start,
-                      style: FilledButton.styleFrom(backgroundColor: warnaUtama, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                      child: _busy ? const CircularProgressIndicator(color: Colors.white) : Text(_isOpen ? 'Mulai Tes' : 'Jadwal belum tersedia'),
+                      style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                      child: _busy ? CircularProgressIndicator(color: Theme.of(context).colorScheme.onPrimary) : Text(_isOpen ? 'Mulai Tes' : 'Jadwal belum tersedia'),
                     ),
                   ),
                   if (!_isOpen) ...[
                     const SizedBox(height: 8),
-                    Text(DateTime.now().isBefore(_startsAt) ? 'Ujian belum dimulai.' : 'Waktu ujian sudah berakhir.', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                    Text(DateTime.now().isBefore(_startsAt) ? 'Ujian belum dimulai.' : 'Waktu ujian sudah berakhir.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                   ],
                   if (widget.alreadyAttempted && exam['allow_retake'] != true) ...[
                     const SizedBox(height: 8),
-                    const Text('Anda sudah menyelesaikan percobaan untuk ujian ini.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+                    Text('Anda sudah menyelesaikan percobaan untuk ujian ini.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                   ],
                 ],
               ),
@@ -153,7 +152,7 @@ class _ExamDetailSheetState extends State<ExamDetailSheet> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: const TextStyle(color: Colors.black54))),
+          Expanded(child: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
           const SizedBox(width: 12),
           Flexible(child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600))),
         ],

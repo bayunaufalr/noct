@@ -34,7 +34,9 @@ import '../theme/volt_theme.dart';
 /// fase berganti tanpa harus melihat layar. Ini penting untuk latihan
 /// tinju dan agility, di mana kepala tidak boleh menatap layar.
 class TimerPage extends StatefulWidget {
-  const TimerPage({super.key});
+  const TimerPage({super.key, this.onBack});
+
+  final VoidCallback? onBack;
 
   @override
   State<TimerPage> createState() => _TimerPageState();
@@ -431,16 +433,28 @@ class _TimerPageState extends State<TimerPage> {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: <Widget>[
-                  Text(
-                    'INTERVAL ROUND TIMER',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: VoltWarna.teksPutih,
-                      letterSpacing: 1,
+                  if (widget.onBack != null) ...[
+                    IconButton(
+                      tooltip: 'Kembali ke Beranda',
+                      onPressed: widget.onBack,
+                      icon: Icon(
+                        Icons.arrow_back_rounded,
+                        color: VoltWarna.teksPutih,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Expanded(
+                    child: Text(
+                      'INTERVAL ROUND TIMER',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        color: VoltWarna.teksPutih,
+                        letterSpacing: 1,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   if (aktif)
                     Text(
                       'Ronde $_rondeSekarang / $_totalRonde',

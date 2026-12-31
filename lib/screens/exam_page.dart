@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../app_theme.dart';
 import '../services/backend_service.dart';
 import '../services/kiosk_service.dart';
 import '../widgets/question_answer_input.dart';
@@ -424,15 +423,20 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
     final leave = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text(
+        title: Text(
           'Keluar dari Ujian?',
           textAlign: TextAlign.left,
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            color: Theme.of(dialogContext).colorScheme.onSurface,
+            fontWeight: FontWeight.w800,
+          ),
         ),
-        content: const Text(
-          'Apakah anda yakin ingin keluar dari aplikasi ujian?',
+        content: Text(
+          'Apakah Anda yakin ingin meninggalkan ujian yang sedang berlangsung?',
           textAlign: TextAlign.left,
-          style: TextStyle(color: Colors.black),
+          style: TextStyle(
+            color: Theme.of(dialogContext).colorScheme.onSurface,
+          ),
         ),
         actionsAlignment: MainAxisAlignment.end,
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 20, 12),
@@ -440,7 +444,7 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF2E7D32),
+              foregroundColor: Theme.of(dialogContext).colorScheme.primary,
             ),
             child: const Text(
               'TIDAK',
@@ -450,7 +454,7 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF2E7D32),
+              foregroundColor: Theme.of(dialogContext).colorScheme.primary,
             ),
             child: const Text(
               'YA, KELUAR',
@@ -512,10 +516,11 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     if (widget.questions.isEmpty) {
-      return const Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(child: Text('Soal ujian tidak tersedia.')),
+      return Scaffold(
+        backgroundColor: colors.surface,
+        body: const Center(child: Text('Soal ujian tidak tersedia.')),
       );
     }
 
@@ -527,7 +532,7 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
         if (!didPop) _confirmExit();
       },
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.surface,
         body: SafeArea(
           top: true,
           bottom: false,
@@ -550,10 +555,10 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
                     ? Container(
                         width: double.infinity,
                         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
+                        decoration: BoxDecoration(
+                          color: colors.surface,
                           border: Border(
-                            bottom: BorderSide(color: Color(0xFFD0D4D9)),
+                            bottom: BorderSide(color: colors.outlineVariant),
                           ),
                         ),
                         child: Column(
@@ -593,17 +598,17 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(
                                       color: current
-                                          ? warnaUtama
+                                          ? colors.primary
                                           : answered
-                                          ? const Color(0xFF20C653)
-                                          : Colors.white,
+                                          ? colors.secondaryContainer
+                                          : colors.surface,
                                       borderRadius: BorderRadius.circular(6),
                                       border: Border.all(
                                         color: current
-                                            ? warnaUtama
+                                            ? colors.primary
                                             : answered
-                                            ? const Color(0xFF20C653)
-                                            : const Color(0xFFD5DAE1),
+                                            ? colors.outline
+                                            : colors.outlineVariant,
                                       ),
                                     ),
                                     child: Text(
@@ -611,9 +616,9 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
-                                        color: current || answered
-                                            ? Colors.white
-                                            : const Color(0xFF343A40),
+                                        color: current
+                                            ? colors.onPrimary
+                                            : colors.onSurface,
                                       ),
                                     ),
                                   ),
@@ -628,10 +633,10 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
                                 children: [
                                   Text(
                                     'Terjawab ${widget.questions.isEmpty ? 0 : (_answers.length * 100 / widget.questions.length).round()}%',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF555D67),
+                                      color: colors.onSurfaceVariant,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -646,10 +651,8 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
                                           ? null
                                           : () => _submit(automatic: false),
                                       style: FilledButton.styleFrom(
-                                        backgroundColor: const Color(
-                                          0xFF3159D8,
-                                        ),
-                                        foregroundColor: Colors.white,
+                                        backgroundColor: colors.primary,
+                                        foregroundColor: colors.onPrimary,
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 16,
                                         ),
@@ -686,15 +689,15 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
                     horizontal: 16,
                     vertical: 7,
                   ),
-                  color: const Color(0xFFFFF3E0),
+                  color: colors.surfaceContainerHighest,
                   child: Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Waktu habis. Jawaban tersimpan, tetapi belum terkirim karena koneksi.',
                           style: TextStyle(
                             fontSize: 11,
-                            color: Color(0xFF8A4B08),
+                            color: colors.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -716,10 +719,10 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
                   children: [
                     Text(
                       'Soal ${_currentIndex + 1} dari ${widget.questions.length}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF262A30),
+                        color: colors.onSurface,
                       ),
                     ),
                     const SizedBox(height: 15),
@@ -728,7 +731,7 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
                       imageData: _currentQuestion['imageData']?.toString(),
                       imageUrl: _currentQuestion['imageUrl']?.toString(),
                       fontSize: 16,
-                      textColor: const Color(0xFF252B33),
+                      textColor: colors.onSurface,
                     ),
                     const SizedBox(height: 24),
                     QuestionAnswerInput(
@@ -744,19 +747,19 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
                     ),
                     if (_savingAnswer) ...[
                       const SizedBox(height: 5),
-                      const Text(
+                      Text(
                         'Menyimpan jawaban...',
                         style: TextStyle(
-                          color: Color(0xFF2458C6),
+                          color: colors.onSurfaceVariant,
                           fontSize: 11,
                         ),
                       ),
                     ],
                     if (_savingFailed) ...[
                       const SizedBox(height: 5),
-                      const Text(
+                      Text(
                         'Koneksi terganggu. Jawaban terakhir belum tersinkron ke server. Pilih kembali jawaban untuk mencoba menyimpan.',
-                        style: TextStyle(color: Colors.red, fontSize: 11),
+                        style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 11),
                       ),
                     ],
                   ],
@@ -769,9 +772,9 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
         // main.dart. Jangan dipindahkan atau diganti dari halaman ujian ini.
         bottomNavigationBar: Container(
           padding: const EdgeInsets.fromLTRB(15, 10, 15, 10),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: Color(0xFFB9BEC6))),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            border: Border(top: BorderSide(color: colors.outlineVariant)),
           ),
           child: Row(
             children: [
@@ -785,8 +788,8 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
                       ? null
                       : () => setState(() => _currentIndex--),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF434A54),
-                    side: const BorderSide(color: Color(0xFF8F969F)),
+                    foregroundColor: colors.onSurface,
+                    side: BorderSide(color: colors.outline),
                     padding: const EdgeInsets.symmetric(vertical: 15),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -809,10 +812,10 @@ class _ExamPageState extends State<ExamPage> with WidgetsBindingObserver {
                       ? null
                       : () => setState(() => _currentIndex++),
                   style: FilledButton.styleFrom(
-                    backgroundColor: warnaUtama,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: const Color(0xFFB8C6E8),
-                    disabledForegroundColor: Colors.white,
+                    backgroundColor: colors.primary,
+                    foregroundColor: colors.onPrimary,
+                    disabledBackgroundColor: colors.surfaceContainerHighest,
+                    disabledForegroundColor: colors.onSurfaceVariant,
                     padding: const EdgeInsets.symmetric(vertical: 15),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -853,6 +856,7 @@ class _ExamHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final studentId =
         profile['student_number']?.toString() ??
         profile['username']?.toString() ??
@@ -861,8 +865,9 @@ class _ExamHeader extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 11),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFB7BDC5))),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
       ),
       child: Column(
         children: [
@@ -883,10 +888,10 @@ class _ExamHeader extends StatelessWidget {
                       profile['full_name']?.toString() ?? 'Peserta',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
-                        color: Color(0xFF292D32),
+                        color: colors.onSurface,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -894,8 +899,8 @@ class _ExamHeader extends StatelessWidget {
                       '$examTitle (ID: $studentId)',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF5B626B),
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
                         fontSize: 11,
                       ),
                     ),
@@ -905,24 +910,24 @@ class _ExamHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 11),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFD0D4D9)),
+          Divider(height: 1, thickness: 1, color: colors.outlineVariant),
           const SizedBox(height: 8),
           Row(
             children: [
               Text(
                 remaining,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF333940),
+                  color: colors.onSurface,
                 ),
               ),
               const Spacer(),
               Text(
                 '$answered/$total dijawab',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: Color(0xFF5B626B),
+                  color: colors.onSurfaceVariant,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -936,13 +941,13 @@ class _ExamHeader extends StatelessWidget {
               OutlinedButton(
                 onPressed: onOpenNavigator,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF343A40),
+                  foregroundColor: colors.onSurface,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 7,
                   ),
                   visualDensity: VisualDensity.compact,
-                  side: const BorderSide(color: Color(0xFF9EA5AE)),
+                  side: BorderSide(color: colors.outline),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(9),
                   ),

@@ -12,7 +12,7 @@ class QuestionContent extends StatelessWidget {
     this.imageData,
     this.imageUrl,
     this.fontSize = 16,
-    this.textColor = const Color(0xFF252B33),
+    this.textColor,
     this.textAlign = TextAlign.justify,
   });
 
@@ -20,14 +20,14 @@ class QuestionContent extends StatelessWidget {
   final String? imageData;
   final String? imageUrl;
   final double fontSize;
-  final Color textColor;
+  final Color? textColor;
   final TextAlign textAlign;
 
   static final RegExp _tokens = RegExp(
     r'(\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\*\*[^*]+\*\*)',
   );
 
-  List<InlineSpan> _spans(BuildContext context) {
+  List<InlineSpan> _spans(Color effectiveTextColor) {
     final spans = <InlineSpan>[];
     var cursor = 0;
     for (final match in _tokens.allMatches(text)) {
@@ -52,10 +52,10 @@ class QuestionContent extends StatelessWidget {
           equation = Math.tex(
             expression,
             mathStyle: display ? MathStyle.display : MathStyle.text,
-            textStyle: TextStyle(fontSize: display ? fontSize : fontSize * 0.98, color: textColor),
+            textStyle: TextStyle(fontSize: display ? fontSize : fontSize * 0.98, color: effectiveTextColor),
           );
         } catch (_) {
-          equation = Text(expression, style: TextStyle(fontSize: fontSize, color: textColor));
+          equation = Text(expression, style: TextStyle(fontSize: fontSize, color: effectiveTextColor));
         }
         spans.add(WidgetSpan(
           alignment: PlaceholderAlignment.middle,
@@ -95,11 +95,12 @@ class QuestionContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = _questionImage();
+    final effectiveTextColor = textColor ?? Theme.of(context).colorScheme.onSurface;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text.rich(
-          TextSpan(style: TextStyle(fontSize: fontSize, height: 1.52, color: textColor, fontWeight: FontWeight.w400), children: _spans(context)),
+          TextSpan(style: TextStyle(fontSize: fontSize, height: 1.52, color: effectiveTextColor, fontWeight: FontWeight.w400), children: _spans(effectiveTextColor)),
           textAlign: textAlign,
         ),
         if (image != null) ...[

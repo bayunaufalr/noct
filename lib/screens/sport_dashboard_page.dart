@@ -15,6 +15,7 @@ import '../features/running/services/training_plan_service.dart';
 import '../screens/timer_page.dart';
 import '../services/app_language_service.dart';
 import '../theme/volt_theme.dart';
+import '../widgets/noct_primary_navigation.dart';
 import 'strength_training_page.dart';
 
 class SportDashboardPage extends StatelessWidget {
@@ -104,16 +105,67 @@ class _RootShellState extends State<RootShell> {
           onStart: _startActivity,
         ),
         MorePage(
-          onOpenTimer: () => _openPage(const TimerPage()),
-          onOpenStrength: () => _openPage(
-            StrengthTrainingPage(profile: widget.profile),
-          ),
+          onOpenTimer: () => _selectTab(6),
+          onOpenStrength: () => _selectTab(5),
         ),
         AccountPage(key: _accountKey),
+        StrengthTrainingPage(
+          profile: widget.profile,
+          onBack: () => _selectTab(0),
+        ),
+        TimerPage(onBack: () => _selectTab(0)),
       ];
 
+  Future<void> _openRecordOptions() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.gps_fixed_rounded),
+                title: const Text('Rekam aktivitas'),
+                subtitle: const Text('Lari, jalan, sepeda, indoor, dan interval'),
+                onTap: () => Navigator.pop(sheetContext, 'activity'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.fitness_center_rounded),
+                title: const Text('Latihan kekuatan'),
+                subtitle: const Text('Mulai program otot dan catat setiap set'),
+                onTap: () => Navigator.pop(sheetContext, 'strength'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.timer_outlined),
+                title: const Text('Timer latihan'),
+                subtitle: const Text('Timer ronde, interval, dan istirahat'),
+                onTap: () => Navigator.pop(sheetContext, 'timer'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'activity':
+        _selectTab(2);
+        break;
+      case 'strength':
+        _selectTab(5);
+        break;
+      case 'timer':
+        _selectTab(6);
+        break;
+    }
+  }
+
   void _selectTab(int value) {
-    if (value < 0 || value > 4 || value == _index) return;
+    if (value < 0 || value > 6 || value == _index) return;
     _previousTab = _index;
     _showTab(value);
   }
@@ -134,6 +186,9 @@ class _RootShellState extends State<RootShell> {
         break;
       case 4:
         unawaited(_accountKey.currentState?.reload() ?? Future<void>.value());
+        break;
+      case 5:
+      case 6:
         break;
     }
   }
@@ -322,17 +377,6 @@ class _RootShellState extends State<RootShell> {
     );
   }
 
-  Future<void> _openPage(Widget page) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (BuildContext routeContext) => Theme(
-          data: buildVoltTheme(brightness: Theme.of(context).brightness),
-          child: page,
-        ),
-      ),
-    );
-  }
-
   Future<void> _confirmExitApplication() async {
     if (!mounted || _exitDialogOpen) return;
     _exitDialogOpen = true;
@@ -436,118 +480,39 @@ class _RootShellState extends State<RootShell> {
       ),
       bottomNavigationBar: _showRunningPage
           ? null
-          : _NoctCompactBottomNavigationBar(
-              selectedIndex: _index,
-              onDestinationSelected: _selectTab,
-            ),
-      ),
-    );
-  }
-}
-
-
-
-/// Bilah navigasi ringkas bergaya Olahraga NOCT: lima tab dengan tinggi visual ringkas,
-/// latar ivory, garis pemisah tipis, dan aksen maroon NOCT.
-class _NoctCompactBottomNavigationBar extends StatelessWidget {
-  const _NoctCompactBottomNavigationBar({
-    required this.selectedIndex,
-    required this.onDestinationSelected,
-  });
-
-  final int selectedIndex;
-  final ValueChanged<int> onDestinationSelected;
-
-  static const List<IconData> _icons = <IconData>[
-    Icons.home_outlined,
-    Icons.map_outlined,
-    Icons.add_rounded,
-    Icons.more_horiz_rounded,
-    Icons.person_outline_rounded,
-  ];
-  static const List<IconData> _selectedIcons = <IconData>[
-    Icons.home_rounded,
-    Icons.map_rounded,
-    Icons.add_rounded,
-    Icons.more_horiz_rounded,
-    Icons.person_rounded,
-  ];
-  List<String> _labels(BuildContext context) => <String>[
-    AppLanguageService.text(context, 'Beranda', 'Home'),
-    AppLanguageService.text(context, 'Rute', 'Routes'),
-    AppLanguageService.text(context, 'Rekam', 'Record'),
-    AppLanguageService.text(context, 'Lainnya', 'More'),
-    AppLanguageService.text(context, 'Saya', 'Me'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final labels = _labels(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(top: BorderSide(color: colors.outlineVariant)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 44,
-          child: Row(
-            children: List<Widget>.generate(labels.length, (index) {
-              final selected = index == selectedIndex;
-              final accent = colors.primary;
-              return Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: selected,
-                  label: labels[index],
-                  child: InkWell(
-                    onTap: () => onDestinationSelected(index),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (index == 2)
-                            Container(
-                              width: 28,
-                              height: 23,
-                              decoration: BoxDecoration(
-                                color: accent,
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              alignment: Alignment.center,
-                              child: Icon(_selectedIcons[index], size: 18,
-                                  color: colors.onPrimary),
-                            )
-                          else
-                            Icon(
-                              selected ? _selectedIcons[index] : _icons[index],
-                              size: 18,
-                              color: selected ? accent : colors.onSurfaceVariant,
-                            ),
-                          const SizedBox(height: 2),
-                          Text(
-                            labels[index],
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 8.5,
-                              height: 1.0,
-                              fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                              color: selected ? accent : colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+          : NoctPrimaryNavigation(
+              selectedIndex: _index == 4 ? 2 : ((_index == 0) ? 0 : ((_index == 2 || _index == 5 || _index == 6) ? 1 : -1)),
+              onHome: () => _selectTab(0),
+              onRecord: _openRecordOptions,
+              onMe: () => _selectTab(4),
+              actions: [
+                NoctNavigationAction(
+                  label: 'Rute',
+                  icon: Icons.map_outlined,
+                  onPressed: () => _selectTab(1),
                 ),
-              );
-            }),
-          ),
-        ),
+                NoctNavigationAction(
+                  label: 'Latihan kekuatan',
+                  icon: Icons.fitness_center_outlined,
+                  onPressed: () => _selectTab(5),
+                ),
+                NoctNavigationAction(
+                  label: 'Timer latihan',
+                  icon: Icons.timer_outlined,
+                  onPressed: () => _selectTab(6),
+                ),
+                NoctNavigationAction(
+                  label: 'Lainnya',
+                  icon: Icons.more_horiz_rounded,
+                  onPressed: () => _selectTab(3),
+                ),
+                NoctNavigationAction(
+                  label: 'Riwayat aktivitas',
+                  icon: Icons.history_rounded,
+                  onPressed: () => _openAccountSection(1),
+                ),
+              ],
+            ),
       ),
     );
   }

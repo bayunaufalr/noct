@@ -284,26 +284,36 @@ class AccountPageState extends State<AccountPage>
             ),
           ),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(56),
-          child: TabBar(
-            controller: _sectionController,
-            isScrollable: false,
-            tabAlignment: TabAlignment.fill,
-            tabs: tabs,
-          ),
-        ),
       ),
-      body: TabBarView(
-        controller: _sectionController,
-        children: <Widget>[
-          ProgressPage(
-            key: _progressKey,
-            embedded: true,
-            belowWeeklyChart: _recoveryCard(),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+            child: const NoctModeSelector(),
           ),
-          RunHistoryPage(key: _historyKey, embedded: true),
-          TrainingRemindersPage(key: _remindersKey, embedded: true),
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: TabBar(
+              controller: _sectionController,
+              isScrollable: false,
+              tabAlignment: TabAlignment.fill,
+              tabs: tabs,
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _sectionController,
+              children: <Widget>[
+                ProgressPage(
+                  key: _progressKey,
+                  embedded: true,
+                  belowWeeklyChart: _recoveryCard(),
+                ),
+                RunHistoryPage(key: _historyKey, embedded: true),
+                TrainingRemindersPage(key: _remindersKey, embedded: true),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -328,9 +338,7 @@ class AccountPageState extends State<AccountPage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(_text('Mode aplikasi', 'App mode'), style: const TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              const NoctModeSelector(),
+              Text(_text('Akun dan preferensi', 'Account and preferences'), style: const TextStyle(fontWeight: FontWeight.w800)),
               const Divider(height: 22),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -874,8 +882,8 @@ class AccountPageState extends State<AccountPage>
         title: Text(_text('Keluar dari akun?', 'Sign out?')),
         content: Text(
           _text(
-            'Data yang sudah tersimpan di akun tetap ada. Kamu perlu masuk lagi untuk membukanya.',
-            'Data already saved to your account will remain there. You will need to sign in again to access it.',
+            'Akun akan dinonaktifkan dari tampilan saat ini, tetapi sesi tersimpan tetap dijaga agar dapat dipilih kembali tanpa mengetik ulang password.',
+            'This account will leave the current view, but its saved session will remain available for account switching.',
           ),
         ),
         actions: <Widget>[

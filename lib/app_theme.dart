@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
+import 'theme/volt_theme.dart';
 
-// Palet mode Belajar: biru-kehijauan yang lembut dan tidak terlalu menyilaukan.
-const Color warnaUtama = Color(0xFF426F78);
-const Color warnaBiruTua = Color(0xFF315A63);
-const Color warnaLatar = Color(0xFFF2F6F6);
-
-// Palet mode Olahraga akan dipakai oleh modul Olahraga NOCT.
-const Color warnaOlahraga = Color(0xFF702B3B);
-const Color warnaOlahragaGelap = Color(0xFF4D1D2A);
+// Aksen NOCT mengikuti VoltStride: hitam pada tema terang dan putih pada tema gelap.
+Color get warnaUtama => VoltWarna.aksen;
+Color get warnaBiruTua => VoltWarna.aksenGelap;
+Color get warnaLatar => VoltWarna.latar;
+Color get warnaOlahraga => VoltWarna.aksen;
+Color get warnaOlahragaGelap => VoltWarna.aksenGelap;

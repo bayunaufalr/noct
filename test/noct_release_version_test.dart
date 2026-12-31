@@ -3,10 +3,10 @@ import 'package:noct/app_version.dart';
 import 'package:noct/services/app_version_service.dart';
 
 void main() {
-  group('Identitas versi NOCT 2.4.4+44', () {
+  group('Identitas versi NOCT 2.4.7+47', () {
     test('versi aplikasi sesuai rilis yang disiapkan', () {
-      expect(AppVersion.versionName, '2.4.4');
-      expect(AppVersion.buildNumber, 44);
+      expect(AppVersion.versionName, '2.4.7');
+      expect(AppVersion.buildNumber, 47);
     });
 
     test('version gate membaca dokumen NOCT, bukan dokumen CBT', () {
@@ -16,8 +16,8 @@ void main() {
     test('versi remote yang sama diterima', () {
       expect(
         AppVersion.matchesRemote(
-          latestVersion: '2.4.4',
-          latestBuildNumber: 44,
+          latestVersion: '2.4.7',
+          latestBuildNumber: 47,
         ),
         isTrue,
       );
@@ -26,8 +26,8 @@ void main() {
     test('versi remote berbeda ditolak', () {
       expect(
         AppVersion.matchesRemote(
-          latestVersion: '2.4.3',
-          latestBuildNumber: 43,
+          latestVersion: '2.4.6',
+          latestBuildNumber: 46,
         ),
         isFalse,
       );

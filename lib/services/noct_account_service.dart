@@ -49,6 +49,7 @@ class NoctAccountService {
 
   static const String _accountsKey = 'noct.saved_accounts.v1';
   static const String _activeAppKey = 'noct.active_firebase_app.v1';
+  static const String _guestAppName = 'noct-guest-session';
 
   static SharedPreferences? _preferences;
   static FirebaseApp? _activeApp;
@@ -175,7 +176,9 @@ class NoctAccountService {
             : _appNameForEmail(normalizedEmail));
 
     final app = await _findOrCreateApp(appName);
-    await _setActiveApp(app, notify: false);
+    // Beri tahu NoctAuthGate bahwa instance Firebase yang diawasi berubah.
+    // Stream baru akan tetap menampilkan login sampai Firebase mengirim user.
+    await _setActiveApp(app, notify: true);
 
     try {
       final credential = await auth.signInWithEmailAndPassword(
@@ -207,7 +210,7 @@ class NoctAccountService {
             ? Firebase.app().name
             : _appNameForEmail(normalizedEmail));
     final app = await _findOrCreateApp(appName);
-    await _setActiveApp(app, notify: false);
+    await _setActiveApp(app, notify: true);
     return auth.createUserWithEmailAndPassword(
       email: normalizedEmail,
       password: password,
@@ -219,6 +222,7 @@ class NoctAccountService {
   static Future<bool> activateSavedAccount(
     SavedNoctAccount account,
   ) async {
+    final previousApp = activeApp;
     final app = await _findOrCreateApp(account.appName);
     await _setActiveApp(app, notify: false);
 
@@ -229,12 +233,19 @@ class NoctAccountService {
             .authStateChanges()
             .where((candidate) => candidate != null)
             .first
-            .timeout(const Duration(seconds: 5));
+            .timeout(const Duration(seconds: 20));
       } catch (_) {
         user = null;
       }
     }
-    if (user == null || user.uid != account.uid) return false;
+
+    if (user == null || user.uid != account.uid) {
+      // Pemulihan akun gagal: kembalikan pointer ke sesi yang sedang aktif.
+      // Jangan biarkan aplikasi tertinggal pada FirebaseApp kosong.
+      await _setActiveApp(previousApp, notify: false);
+      return false;
+    }
+
     sessionRevision.value++;
     return true;
   }
@@ -279,9 +290,13 @@ class NoctAccountService {
     sessionRevision.value++;
   }
 
+  /// Menonaktifkan akun yang sedang dipakai tanpa menghapus sesi Firebase-nya.
+  /// Ini membuat pengguna dapat memilih kembali akun tersimpan tanpa memasukkan
+  /// email/password setiap kali berpindah. Penghapusan sesi permanen hanya
+  /// dilakukan melalui forgetAccount().
   static Future<void> signOutActive() async {
-    await auth.signOut();
-    sessionRevision.value++;
+    final guestApp = await _findOrCreateApp(_guestAppName);
+    await _setActiveApp(guestApp, notify: true);
   }
 
   /// Menghapus kartu akun dari perangkat. Tidak menghapus akun Firebase.

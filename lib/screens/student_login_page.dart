@@ -57,7 +57,11 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
       final restored = await NoctAccountService.activateSavedAccount(account);
       if (!mounted) return;
       if (restored) {
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        // Halaman pemilih akun dibuka dari tab Saya. Tutup satu halaman ini
+        // saja; jangan mengosongkan stack Navigator atau memicu alur keluar.
+        if (widget.showAccountChooser && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
         return;
       }
       setState(() {
@@ -94,7 +98,12 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
     try {
       await BackendService.signInAccount(email: email, password: password);
       if (!mounted) return;
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      if (widget.showAccountChooser && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+      // Jika ini halaman login utama, NoctAuthGate berpindah otomatis
+      // mengikuti authStateChanges dan sessionRevision.
+
     } catch (error) {
       if (mounted) {
         setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
@@ -183,13 +192,13 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
                       children: [
                         Image.asset(AppBranding.logoAsset, width: 48, height: 48),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(AppBranding.appName, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
                               SizedBox(height: 2),
-                              Text('Belajar dan Olahraga', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                              Text('Belajar dan Olahraga', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                             ],
                           ),
                         ),
@@ -198,14 +207,14 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
                     const SizedBox(height: 28),
                     Text(
                       hasAccounts && !_showLoginForm ? 'Pilih akun' : (hasAccounts ? 'Tambah akun' : 'Masuk ke NOCT'),
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF263238)),
+                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: colors.onSurface),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       hasAccounts && !_showLoginForm
                           ? 'Pilih akun yang sudah tersimpan. Anda tidak perlu memasukkan email dan password lagi selama sesinya masih aktif.'
                           : 'Masuk satu kali. NOCT akan mempertahankan sesi akun Anda sampai Anda keluar.',
-                      style: const TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF68757D)),
+                      style: TextStyle(fontSize: 12, height: 1.5, color: colors.onSurfaceVariant),
                     ),
                     const SizedBox(height: 20),
                     if (hasAccounts && !_showLoginForm) ...[
@@ -274,10 +283,10 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(11),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFF1F0),
+                            color: colors.errorContainer,
                             borderRadius: BorderRadius.circular(9),
                           ),
-                          child: Text(_error!, style: const TextStyle(color: Color(0xFFB42318), fontSize: 12, height: 1.4)),
+                          child: Text(_error!, style: TextStyle(color: colors.onErrorContainer, fontSize: 12, height: 1.4)),
                         ),
                       ],
                       const SizedBox(height: 18),
@@ -290,7 +299,7 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
                             minimumSize: const Size.fromHeight(49),
                           ),
                           child: _busy
-                              ? const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              ? SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2, color: colors.onPrimary))
                               : Text(hasAccounts ? 'SIMPAN DAN MASUK' : 'MASUK'),
                         ),
                       ),
@@ -312,9 +321,9 @@ class _StudentLoginPageState extends State<StudentLoginPage> {
                       ),
                     ],
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Akun menggunakan identitas Firebase NOCT. Kode sekolah tidak diperlukan pada layar login; informasi sekolah dibaca dari profil akun.',
-                      style: TextStyle(fontSize: 10.5, height: 1.5, color: Color(0xFF85919A)),
+                      style: TextStyle(fontSize: 10.5, height: 1.5, color: colors.onSurfaceVariant),
                     ),
                   ],
                 ),

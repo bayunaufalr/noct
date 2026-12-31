@@ -16,9 +16,12 @@ import 'student_communication_page.dart';
 import 'submitted_page.dart';
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key, required this.profile});
+  const DashboardPage({super.key, required this.profile, this.embedded = false, this.onOpenCommunications, this.onOpenProfile});
 
   final Map<String, dynamic> profile;
+  final bool embedded;
+  final ValueChanged<int>? onOpenCommunications;
+  final VoidCallback? onOpenProfile;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -136,7 +139,7 @@ class _DashboardPageState extends State<DashboardPage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -247,37 +250,15 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _openProfile() async {
+    final callback = widget.onOpenProfile;
+    if (callback != null) {
+      callback();
+      return;
+    }
     await Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => ProfilePage(profile: _profile)));
     if (mounted) await _loadDashboard();
-  }
-
-  Future<void> _logout() async {
-    await BackendService.signOut();
-  }
-
-  Future<void> _confirmLogout() async {
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Keluar dari akun?'),
-        content: const Text(
-          'Anda akan kembali ke halaman masuk NOCT.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('BATAL'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('KELUAR'),
-          ),
-        ],
-      ),
-    );
-    if (leave == true && mounted) await _logout();
   }
 
   String _greetingForHour(int hour) {
@@ -397,8 +378,10 @@ class _DashboardPageState extends State<DashboardPage> {
     NavigatorState navigator,
     GlobalKey key,
   ) async {
-    await navigator.maybePop();
-    await Future<void>.delayed(const Duration(milliseconds: 80));
+    if (_scaffoldKey.currentState?.isDrawerOpen == true) {
+      await navigator.maybePop();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    }
     if (!mounted) return;
     final targetContext = key.currentContext;
     if (targetContext == null || !targetContext.mounted) return;
@@ -411,7 +394,9 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _scrollToTop() async {
-    await Navigator.of(context).maybePop();
+    if (_scaffoldKey.currentState?.isDrawerOpen == true) {
+      await Navigator.of(context).maybePop();
+    }
     if (!mounted || !_scrollController.hasClients) return;
     await _scrollController.animateTo(
       0,
@@ -421,6 +406,11 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _openCommunications(int tabIndex) async {
+    final callback = widget.onOpenCommunications;
+    if (callback != null) {
+      callback(tabIndex);
+      return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => StudentCommunicationPage(
@@ -487,6 +477,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Widget _buildDrawer() {
+    final colors = Theme.of(context).colorScheme;
     final studentName = _profile['full_name']?.toString() ?? 'Peserta';
     final className = _profile['class_name']?.toString() ?? 'Peserta didik';
     return Drawer(
@@ -496,7 +487,7 @@ class _DashboardPageState extends State<DashboardPage> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-              color: warnaUtama,
+              color: colors.primary,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -507,10 +498,10 @@ class _DashboardPageState extends State<DashboardPage> {
                     fit: BoxFit.contain,
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     AppBranding.appName,
                     style: TextStyle(
-                      color: Colors.white,
+                      color: colors.onPrimary,
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                     ),
@@ -520,14 +511,14 @@ class _DashboardPageState extends State<DashboardPage> {
                     studentName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: colors.onPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
                     className,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    style: TextStyle(color: colors.onPrimary.withValues(alpha: 0.78), fontSize: 12),
                   ),
                 ],
               ),
@@ -565,18 +556,6 @@ class _DashboardPageState extends State<DashboardPage> {
               },
             ),
             const Spacer(),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.logout, color: Colors.redAccent),
-              title: const Text(
-                'Keluar',
-                style: TextStyle(color: Colors.redAccent),
-              ),
-              onTap: () {
-                Navigator.of(context).pop();
-                unawaited(_confirmLogout());
-              },
-            ),
           ],
         ),
       ),
@@ -585,8 +564,8 @@ class _DashboardPageState extends State<DashboardPage> {
 
   AppBar _buildTopBar() {
     return AppBar(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      surfaceTintColor: Colors.transparent,
       toolbarHeight: 64,
       leading: IconButton(
         tooltip: 'Buka menu',
@@ -616,15 +595,11 @@ class _DashboardPageState extends State<DashboardPage> {
               unawaited(_openProfile());
             } else if (value == 'password') {
               unawaited(_openChangePassword());
-            } else if (value == 'logout') {
-              unawaited(_confirmLogout());
             }
           },
           itemBuilder: (context) => const [
             PopupMenuItem(value: 'profile', child: Text('Saya')),
             PopupMenuItem(value: 'password', child: Text('Perbarui Akun')),
-            PopupMenuDivider(),
-            PopupMenuItem(value: 'logout', child: Text('Keluar')),
           ],
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -638,9 +613,13 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         const SizedBox(width: 6),
       ],
-      bottom: const PreferredSize(
-        preferredSize: Size.fromHeight(1),
-        child: Divider(height: 1, thickness: 1, color: Color(0xFFE8EBF0)),
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Divider(
+          height: 1,
+          thickness: 1,
+          color: Theme.of(context).colorScheme.outlineVariant,
+        ),
       ),
     );
   }
@@ -661,22 +640,22 @@ class _DashboardPageState extends State<DashboardPage> {
         children: [
           Text(
             '$greeting, $studentName',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 25,
               height: 1.18,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF263342),
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 8),
           Text(
             'Peserta Didik • $dateLabel',
-            style: const TextStyle(fontSize: 14, color: Color(0xFF647180)),
+            style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 4),
           Text(
             'Kelas $className • Zona waktu Asia/Jakarta',
-            style: TextStyle(fontSize: 12, color: Color(0xFF8A95A3)),
+            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 14),
           Wrap(
@@ -688,9 +667,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 icon: const Icon(Icons.person_outline, size: 18),
                 label: const Text('Saya'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF263342),
-                  side: const BorderSide(color: Color(0xFFD7DFE9)),
-                  backgroundColor: Colors.white,
+                  foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+                  backgroundColor: Theme.of(context).colorScheme.surface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -701,9 +680,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 icon: const Icon(Icons.key_outlined, size: 18),
                 label: const Text('Perbarui Akun'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF263342),
-                  side: const BorderSide(color: Color(0xFFD7DFE9)),
-                  backgroundColor: Colors.white,
+                  foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+                  backgroundColor: Theme.of(context).colorScheme.surface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -727,9 +706,9 @@ class _DashboardPageState extends State<DashboardPage> {
     return Container(
       margin: const EdgeInsets.fromLTRB(18, 10, 18, 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: const Color(0xFFE4E9F0)),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         boxShadow: const [
           BoxShadow(
             color: Color(0x080F2544),
@@ -755,8 +734,8 @@ class _DashboardPageState extends State<DashboardPage> {
                           title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF303C4A),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
                           ),
@@ -786,7 +765,7 @@ class _DashboardPageState extends State<DashboardPage> {
               ],
             ),
           ),
-          const Divider(height: 1, color: Color(0xFFE9EDF2)),
+          Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant),
           child,
         ],
       ),
@@ -802,13 +781,13 @@ class _DashboardPageState extends State<DashboardPage> {
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 25),
       child: Column(
         children: [
-          Icon(icon, size: 43, color: const Color(0xFFB7C0CC)),
+          Icon(icon, size: 43, color: Theme.of(context).colorScheme.outline),
           const SizedBox(height: 12),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Color(0xFF7B8794),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 14,
               fontWeight: FontWeight.w500,
             ),
@@ -818,7 +797,7 @@ class _DashboardPageState extends State<DashboardPage> {
             Text(
               detail,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF98A2AE), fontSize: 11),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11),
             ),
           ],
         ],
@@ -859,7 +838,7 @@ class _DashboardPageState extends State<DashboardPage> {
             children: [
               for (var index = 0; index < docs.length; index++) ...[
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.assignment_outlined,
                     color: warnaUtama,
                   ),
@@ -892,8 +871,8 @@ class _DashboardPageState extends State<DashboardPage> {
         backgroundColor: warnaUtama,
         child: Text(
           '${pendingExams.length}',
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onPrimary,
             fontSize: 11,
             fontWeight: FontWeight.w700,
           ),
@@ -961,7 +940,7 @@ class _DashboardPageState extends State<DashboardPage> {
             children: [
               for (var index = 0; index < docs.length; index++) ...[
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.notifications_active_outlined,
                     color: warnaUtama,
                   ),
@@ -1018,7 +997,7 @@ class _DashboardPageState extends State<DashboardPage> {
             children: [
               for (var index = 0; index < docs.length; index++) ...[
                 ListTile(
-                  leading: const Icon(Icons.forum_outlined, color: warnaUtama),
+                  leading: Icon(Icons.forum_outlined, color: warnaUtama),
                   title: Text(
                     docs[index].data()['title']?.toString() ?? 'Diskusi',
                   ),
@@ -1056,13 +1035,13 @@ class _DashboardPageState extends State<DashboardPage> {
           padding: const EdgeInsets.fromLTRB(19, 22, 18, 10),
           child: Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Daftar Tes/Ujian',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF303C4A),
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ),
@@ -1071,9 +1050,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 icon: const Icon(Icons.filter_list, size: 17),
                 label: const Text('Filter'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF263342),
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0xFFD7DFE9)),
+                  foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  backgroundColor: Theme.of(context).colorScheme.surface,
+                  side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -1127,21 +1106,21 @@ class _DashboardPageState extends State<DashboardPage> {
           padding: const EdgeInsets.fromLTRB(19, 22, 18, 10),
           child: Row(
             children: [
-              const Icon(Icons.history, color: warnaUtama, size: 22),
+              Icon(Icons.history, color: warnaUtama, size: 22),
               const SizedBox(width: 9),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Riwayat Ujian',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF303C4A),
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ),
               Text(
                 '${completedExams.length} ujian',
-                style: const TextStyle(color: Colors.black54, fontSize: 11),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11),
               ),
             ],
           ),
@@ -1184,15 +1163,12 @@ class _DashboardPageState extends State<DashboardPage> {
     }).toList();
 
     return PopScope<void>(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) _confirmLogout();
-      },
+      canPop: true,
       child: Scaffold(
         key: _scaffoldKey,
         backgroundColor: warnaLatar,
-        appBar: _buildTopBar(),
-        drawer: _buildDrawer(),
+        appBar: widget.embedded ? null : _buildTopBar(),
+        drawer: widget.embedded ? null : _buildDrawer(),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
@@ -1202,10 +1178,10 @@ class _DashboardPageState extends State<DashboardPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.cloud_off_outlined,
                         size: 42,
-                        color: Color(0xFF9AA5B1),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(height: 12),
                       Text(_error!, textAlign: TextAlign.center),
@@ -1241,16 +1217,16 @@ class _DashboardPageState extends State<DashboardPage> {
                         children: [
                           Text(
                             '© ${jakartaNow.year} ${AppBranding.appName}',
-                            style: const TextStyle(
-                              color: Color(0xFF98A2AE),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               fontSize: 13,
                             ),
                           ),
                           const SizedBox(height: 5),
-                          const Text(
+                          Text(
                             'Platform Ujian Digital',
                             style: TextStyle(
-                              color: Color(0xFF98A2AE),
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               fontSize: 11,
                             ),
                           ),
@@ -1294,7 +1270,7 @@ class _PendingExamTile extends StatelessWidget {
                 color: warnaUtama.withValues(alpha: 0.09),
                 borderRadius: BorderRadius.circular(11),
               ),
-              child: const Icon(Icons.assignment_outlined, color: warnaUtama),
+              child: Icon(Icons.assignment_outlined, color: warnaUtama),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1305,8 +1281,8 @@ class _PendingExamTile extends StatelessWidget {
                     exam['title']?.toString() ?? 'Ujian',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF293442),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1314,8 +1290,8 @@ class _PendingExamTile extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     exam['subject']?.toString() ?? 'Umum',
-                    style: const TextStyle(
-                      color: Color(0xFF7B8794),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 12,
                     ),
                   ),
@@ -1330,8 +1306,8 @@ class _PendingExamTile extends StatelessWidget {
                   statusText,
                   style: TextStyle(
                     color: status == 'Tersedia'
-                        ? const Color(0xFF2E8556)
-                        : const Color(0xFF8A6B2D),
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1339,7 +1315,7 @@ class _PendingExamTile extends StatelessWidget {
                 const SizedBox(height: 5),
                 Text(
                   hasActive ? 'Lanjutkan ›' : 'Lihat detail ›',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: warnaUtama,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -1375,11 +1351,12 @@ class _ExamCard extends StatelessWidget {
     final done = hasSubmitted && !allowRetake;
     final ended = status == 'Berakhir';
     final scoreHidden = done && exam['show_score'] != true;
+    final colors = Theme.of(context).colorScheme;
     final statusColor = status == 'Tersedia'
-        ? const Color(0xFF269A57)
+        ? colors.onSurface
         : ended
-        ? const Color(0xFFB64050)
-        : const Color(0xFF8B97A8);
+        ? colors.onSurfaceVariant
+        : colors.outline;
     final statusLabel = status == 'Tersedia'
         ? 'Terbit'
         : ended
@@ -1388,7 +1365,7 @@ class _ExamCard extends StatelessWidget {
 
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: colors.surface,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
@@ -1405,8 +1382,8 @@ class _ExamCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     exam['title'] as String? ?? 'Ujian',
-                    style: const TextStyle(
-                      color: Color(0xFF252E39),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w700,
                       fontSize: 15,
                     ),
@@ -1436,11 +1413,11 @@ class _ExamCard extends StatelessWidget {
             const SizedBox(height: 7),
             Text(
               '${exam['subject'] ?? 'Umum'} • ${exam['class_name'] ?? 'Semua kelas'}',
-              style: const TextStyle(color: Colors.black54, fontSize: 12),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
             ),
             Text(
               'Pembuat soal: ${exam['created_by_name'] ?? 'Guru/Admin'}',
-              style: const TextStyle(color: Colors.black54, fontSize: 11),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11),
             ),
             if (done)
               Padding(
@@ -1452,11 +1429,11 @@ class _ExamCard extends StatelessWidget {
                     onPressed: scoreHidden ? null : onTap,
                     style: FilledButton.styleFrom(
                       backgroundColor: scoreHidden
-                          ? const Color(0xFF9DA3AD)
-                          : const Color(0xFF247A36),
-                      disabledBackgroundColor: const Color(0xFF9DA3AD),
-                      foregroundColor: Colors.white,
-                      disabledForegroundColor: Colors.white,
+                          ? colors.surfaceContainerHighest
+                          : colors.primary,
+                      disabledBackgroundColor: colors.surfaceContainerHighest,
+                      foregroundColor: scoreHidden ? colors.onSurfaceVariant : colors.onPrimary,
+                      disabledForegroundColor: colors.onSurfaceVariant,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(9),
                       ),
@@ -1476,8 +1453,8 @@ class _ExamCard extends StatelessWidget {
                   child: FilledButton(
                     onPressed: onTap,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF247A36),
-                      foregroundColor: Colors.white,
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(9),
                       ),
@@ -1504,13 +1481,13 @@ class _EmptyCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5EAF1)),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Text(
         message,
-        style: const TextStyle(color: Colors.black54, fontSize: 12),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
       ),
     );
   }

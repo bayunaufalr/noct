@@ -132,10 +132,10 @@ class _VersionMessage extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.system_update_alt,
                     size: 54,
-                    color: Color(0xFF2878C8),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(height: 18),
                   Text(
@@ -150,7 +150,7 @@ class _VersionMessage extends StatelessWidget {
                   Text(
                     message,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(height: 1.5, color: Colors.black87),
+                    style: TextStyle(height: 1.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 22),
                   SizedBox(

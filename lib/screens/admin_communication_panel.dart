@@ -6,19 +6,21 @@ import '../app_theme.dart';
 import '../services/backend_service.dart';
 
 class AdminCommunicationPanel extends StatelessWidget {
-  const AdminCommunicationPanel({super.key, required this.profile});
+  const AdminCommunicationPanel({super.key, required this.profile, this.initialTabIndex = 0});
 
   final Map<String, dynamic> profile;
+  final int initialTabIndex;
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 3,
+      initialIndex: initialTabIndex.clamp(0, 2).toInt(),
       child: Column(
         children: [
-          const Material(
-            color: Colors.white,
-            child: TabBar(
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: const TabBar(
               isScrollable: true,
               tabs: [
                 Tab(icon: Icon(Icons.assignment_outlined), text: 'Penugasan'),
@@ -52,7 +54,7 @@ class _AssignmentAdminTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final schoolCode = (profile['school_code']?.toString() ?? '')
+    final schoolCode = ((profile['school_code'] ?? profile['schoolCode'])?.toString() ?? '')
         .trim()
         .toUpperCase();
     final role = profile['role']?.toString() ?? '';
@@ -94,7 +96,7 @@ class _AssignmentAdminTab extends StatelessWidget {
                 children: docs.map((doc) {
                   final data = doc.data();
                   return Card(
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.surface,
                     elevation: 0,
                     child: ListTile(
                       title: Text(
@@ -109,7 +111,7 @@ class _AssignmentAdminTab extends StatelessWidget {
                       onTap: () => showModalBottomSheet<void>(
                         context: context,
                         isScrollControlled: true,
-                        backgroundColor: Colors.white,
+                        backgroundColor: Theme.of(context).colorScheme.surface,
                         builder: (_) => _AssignmentReviewSheet(
                           assignmentId: doc.id,
                           assignment: data,
@@ -298,7 +300,7 @@ class _GradeSubmissionCardState extends State<_GradeSubmissionCard> {
     final className = widget.submission['className']?.toString() ?? '-';
     return Card(
       elevation: 0,
-      color: const Color(0xFFF8FAFD),
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -389,7 +391,7 @@ class _NotificationAdminTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final schoolCode = (profile['school_code']?.toString() ?? '')
+    final schoolCode = ((profile['school_code'] ?? profile['schoolCode'])?.toString() ?? '')
         .trim()
         .toUpperCase();
     final role = profile['role']?.toString() ?? '';
@@ -431,7 +433,7 @@ class _NotificationAdminTab extends StatelessWidget {
                 children: docs.map((doc) {
                   final data = doc.data();
                   return Card(
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.surface,
                     elevation: 0,
                     child: ListTile(
                       leading: const Icon(Icons.notifications_outlined),
@@ -459,7 +461,7 @@ class _DiscussionAdminTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final schoolCode = (profile['school_code']?.toString() ?? '')
+    final schoolCode = ((profile['school_code'] ?? profile['schoolCode'])?.toString() ?? '')
         .trim()
         .toUpperCase();
     final role = profile['role']?.toString() ?? '';
@@ -499,7 +501,7 @@ class _DiscussionAdminTab extends StatelessWidget {
                 children: docs.map((doc) {
                   final data = doc.data();
                   return Card(
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.surface,
                     elevation: 0,
                     child: ListTile(
                       leading: const Icon(Icons.forum_outlined),
@@ -617,8 +619,8 @@ class _StaffDiscussionPageState extends State<_StaffDiscussionPage> {
                         padding: const EdgeInsets.all(11),
                         decoration: BoxDecoration(
                           color: isMine
-                              ? const Color(0xFFE6EEFF)
-                              : Colors.white,
+                              ? Theme.of(context).colorScheme.primaryContainer
+                              : Theme.of(context).colorScheme.surfaceContainerHigh,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Column(
@@ -802,7 +804,7 @@ class _AdminContentFormState extends State<_AdminContentForm> {
         : 'Deskripsi ruang diskusi';
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(15),
         child: Form(
@@ -818,9 +820,12 @@ class _AdminContentFormState extends State<_AdminContentForm> {
                 ),
               ),
               const SizedBox(height: 5),
-              const Text(
+              Text(
                 'Konten tersimpan di Firestore dan tersedia realtime untuk kelas tujuan.',
-                style: TextStyle(color: Colors.black54, fontSize: 12),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -899,12 +904,12 @@ class _AdminContentFormState extends State<_AdminContentForm> {
               FilledButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: _saving
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.surface,
                         ),
                       )
                     : const Icon(Icons.publish_outlined),

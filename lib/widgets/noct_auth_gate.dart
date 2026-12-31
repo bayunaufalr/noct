@@ -1,8 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../screens/admin_dashboard_page.dart';
-import '../screens/dashboard_page.dart';
+import '../screens/learning_root_shell.dart';
 import '../screens/sport_dashboard_page.dart';
 import '../screens/student_login_page.dart';
 import '../services/backend_service.dart';
@@ -30,16 +30,31 @@ class NoctAuthGate extends StatelessWidget {
             }
             final user = snapshot.data;
             if (user == null) {
-              return ValueListenableBuilder<NoctAppMode>(
-                valueListenable: NoctModeController.mode,
-                builder: (context, mode, _) {
-                  final brightness = MediaQuery.platformBrightnessOf(context);
-                  final theme = mode == NoctAppMode.sport
-                      ? buildVoltTheme(brightness: brightness)
-                      : Theme.of(context);
-                  return Theme(
-                    data: theme,
-                    child: const StudentLoginPage(),
+              final platformBrightness = MediaQuery.platformBrightnessOf(context);
+              return ValueListenableBuilder<ThemeMode>(
+                valueListenable: voltThemeModeNotifier,
+                builder: (context, themeMode, _) {
+                  final brightness = themeMode == ThemeMode.system
+                      ? platformBrightness
+                      : themeMode == ThemeMode.dark
+                          ? Brightness.dark
+                          : Brightness.light;
+                  final theme = buildVoltTheme(brightness: brightness);
+                  final overlay = SystemUiOverlayStyle(
+                    statusBarColor: Colors.transparent,
+                    systemNavigationBarColor: theme.scaffoldBackgroundColor,
+                    statusBarIconBrightness: brightness == Brightness.dark
+                        ? Brightness.light
+                        : Brightness.dark,
+                    systemNavigationBarIconBrightness:
+                        brightness == Brightness.dark
+                            ? Brightness.light
+                            : Brightness.dark,
+                    systemNavigationBarDividerColor: Colors.transparent,
+                  );
+                  return AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: overlay,
+                    child: Theme(data: theme, child: const StudentLoginPage()),
                   );
                 },
               );
@@ -101,13 +116,38 @@ class _AuthenticatedEntryState extends State<_AuthenticatedEntry> {
         return ValueListenableBuilder<NoctAppMode>(
           valueListenable: NoctModeController.mode,
           builder: (context, mode, _) {
-            if (mode == NoctAppMode.sport || profile['role'] == 'fitness_user') {
-              return SportDashboardPage(profile: profile);
-            }
-            if (profile['role'] == 'student') {
-              return DashboardPage(profile: profile);
-            }
-            return AdminDashboardPage(profile: profile);
+            final Widget destination =
+                mode == NoctAppMode.sport || profile['role'] == 'fitness_user'
+                    ? SportDashboardPage(profile: profile)
+                    : LearningRootShell(profile: profile);
+            return ValueListenableBuilder<ThemeMode>(
+              valueListenable: voltThemeModeNotifier,
+              builder: (context, themeMode, _) {
+                final platformBrightness = MediaQuery.platformBrightnessOf(context);
+                final brightness = themeMode == ThemeMode.system
+                    ? platformBrightness
+                    : themeMode == ThemeMode.dark
+                        ? Brightness.dark
+                        : Brightness.light;
+                final theme = buildVoltTheme(brightness: brightness);
+                final overlay = SystemUiOverlayStyle(
+                  statusBarColor: Colors.transparent,
+                  systemNavigationBarColor: theme.scaffoldBackgroundColor,
+                  statusBarIconBrightness: brightness == Brightness.dark
+                      ? Brightness.light
+                      : Brightness.dark,
+                  systemNavigationBarIconBrightness:
+                      brightness == Brightness.dark
+                          ? Brightness.light
+                          : Brightness.dark,
+                  systemNavigationBarDividerColor: Colors.transparent,
+                );
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: overlay,
+                  child: Theme(data: theme, child: destination),
+                );
+              },
+            );
           },
         );
       },

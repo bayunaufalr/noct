@@ -5,21 +5,18 @@ import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
 import '../services/backend_service.dart';
-import '../services/noct_account_service.dart';
-import '../widgets/noct_mode_selector.dart';
-import 'student_login_page.dart';
 
 class StrengthTrainingPage extends StatefulWidget {
-  const StrengthTrainingPage({super.key, required this.profile});
+  const StrengthTrainingPage({super.key, required this.profile, this.onBack});
 
   final Map<String, dynamic> profile;
+  final VoidCallback? onBack;
 
   @override
   State<StrengthTrainingPage> createState() => _StrengthTrainingPageState();
 }
 
 class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
-  int _selectedIndex = 0;
 
   String get _uid => widget.profile['user_id']?.toString() ?? '';
 
@@ -149,7 +146,7 @@ class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -162,12 +159,19 @@ class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
             children: [
               Text(
                 plan['name']?.toString() ?? 'Program latihan',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
               Text(
                 '${plan['goal'] ?? 'Tujuan belum ditentukan'} • ${(plan['targetMuscles'] as List? ?? const []).join(', ')}',
-                style: const TextStyle(color: Colors.black54, fontSize: 12),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               ),
               const SizedBox(height: 12),
               if ((plan['equipment']?.toString() ?? '').isNotEmpty)
@@ -189,14 +193,22 @@ class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
                   leading: CircleAvatar(
                     radius: 13,
                     backgroundColor: warnaOlahraga.withValues(alpha: 0.1),
-                    child: Text('${entry.key + 1}', style: const TextStyle(color: warnaOlahraga, fontSize: 11)),
+                    child: Text('${entry.key + 1}', style: TextStyle(color: warnaOlahraga, fontSize: 11)),
                   ),
-                  title: Text(exercise['name'].toString()),
-                  subtitle: Text('$detail • Istirahat ${exercise['restSeconds']} detik'),
+                  title: Text(
+                    exercise['name'].toString(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    '$detail • Istirahat ${exercise['restSeconds']} detik',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 );
               }),
               const SizedBox(height: 6),
-              Text('Perkiraan durasi: ${_estimateMinutes(exercises)} menit', style: const TextStyle(fontWeight: FontWeight.w700, color: warnaOlahraga)),
+              Text('Perkiraan durasi: ${_estimateMinutes(exercises)} menit', style: TextStyle(fontWeight: FontWeight.w700, color: warnaOlahraga)),
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
@@ -251,37 +263,6 @@ class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
     }
   }
 
-  Future<void> _openAccountChooser() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const StudentLoginPage(showAccountChooser: true),
-      ),
-    );
-  }
-
-  Future<void> _logout() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Keluar dari akun?'),
-        content: const Text(
-          'Sesi akun ini akan diakhiri. Akun lain yang sudah ditambahkan tetap tersimpan di perangkat.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('BATAL'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('KELUAR'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) await BackendService.signOut();
-  }
-
   void _showError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -291,61 +272,52 @@ class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      _SportOverview(
-        profile: widget.profile,
-        plans: _plans,
-        sessions: _sessions,
-        onCreatePlan: _createPlan,
-        onOpenPlans: () => setState(() => _selectedIndex = 1),
-      ),
-      _WorkoutPlansTab(
-        plans: _plans,
-        onCreatePlan: _createPlan,
-        onOpenPlan: _openPlan,
-        onEditPlan: _editPlan,
-        onDeletePlan: _deletePlan,
-      ),
-      _SportProfileTab(
-        profile: widget.profile,
-        onManageAccounts: _openAccountChooser,
-        onLogout: _logout,
-      ),
-    ];
-
-    return Scaffold(
-        appBar: AppBar(
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          surfaceTintColor: Colors.transparent,
-          title: const Row(
-            children: [
-              Icon(Icons.bolt_rounded, color: warnaOlahraga),
-              SizedBox(width: 8),
-              Text('NOCT', style: TextStyle(fontWeight: FontWeight.w900)),
-              SizedBox(width: 8),
-              Text('LATIHAN', style: TextStyle(fontSize: 11, color: warnaOlahraga, letterSpacing: 1.2)),
-            ],
-          ),
-          actions: [
-            IconButton(
-              tooltip: 'Kelola akun',
-              onPressed: _openAccountChooser,
-              icon: const Icon(Icons.switch_account_outlined),
+    return DefaultTabController(
+      length: 2,
+      child: Builder(
+        builder: (pageContext) {
+          final controller = DefaultTabController.of(pageContext);
+          return Scaffold(
+            appBar: AppBar(
+              leading: widget.onBack == null
+                  ? null
+                  : IconButton(
+                      tooltip: 'Kembali ke Beranda',
+                      onPressed: widget.onBack,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+              title: const Text('Latihan Kekuatan'),
+              bottom: const TabBar(
+                tabs: [
+                  Tab(icon: Icon(Icons.dashboard_outlined), text: 'Ringkasan'),
+                  Tab(icon: Icon(Icons.fitness_center_outlined), text: 'Program'),
+                ],
+              ),
             ),
-            const SizedBox(width: 6),
-          ],
-          bottom: const PreferredSize(
-            preferredSize: Size.fromHeight(1),
-            child: Divider(height: 1, color: Color(0xFFEDE3E5)),
-          ),
-        ),
-        body: IndexedStack(index: _selectedIndex, children: pages),
-        bottomNavigationBar: _StrengthCompactNavigationBar(
-          selectedIndex: _selectedIndex,
-          onChanged: (index) => setState(() => _selectedIndex = index),
-        ),
+            body: TabBarView(
+              children: [
+                _SportOverview(
+                  profile: widget.profile,
+                  plans: _plans,
+                  sessions: _sessions,
+                  onCreatePlan: _createPlan,
+                  onOpenPlans: () => controller.animateTo(1),
+                ),
+                _WorkoutPlansTab(
+                  plans: _plans,
+                  onCreatePlan: _createPlan,
+                  onOpenPlan: _openPlan,
+                  onEditPlan: _editPlan,
+                  onDeletePlan: _deletePlan,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
+
 }
 
 class _SportOverview extends StatelessWidget {
@@ -372,27 +344,27 @@ class _SportOverview extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [warnaOlahraga, warnaOlahragaGelap],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('MODE OLAHRAGA AKTIF', style: TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w700)),
+              Text('MODE OLAHRAGA AKTIF', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
               Text(
                 'Selamat datang,\n${name?.isNotEmpty == true ? name : 'Atlet NOCT'}',
-                style: const TextStyle(color: Colors.white, fontSize: 23, height: 1.2, fontWeight: FontWeight.w800),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 23, height: 1.2, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
-              const Text('Susun latihan, jalankan program, dan catat progres Anda.', style: TextStyle(color: Colors.white70, height: 1.45)),
+              Text('Susun latihan, jalankan program, dan catat progres Anda.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.45)),
               const SizedBox(height: 18),
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: warnaOlahragaGelap),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                ),
                 onPressed: onCreatePlan,
                 icon: const Icon(Icons.add),
                 label: const Text('Buat program latihan'),
@@ -439,8 +411,8 @@ class _CountCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: const BorderSide(color: Color(0xFFECE3E5))),
+      color: Theme.of(context).colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -451,7 +423,7 @@ class _CountCard extends StatelessWidget {
               Icon(icon, color: warnaOlahraga),
               const SizedBox(height: 8),
               Text(snapshot.hasData ? '${snapshot.data!.docs.length}' : '—', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
-              Text(title, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+              Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
             ],
           ),
         ),
@@ -471,8 +443,8 @@ class _SportActionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Color(0xFFECE3E5))),
+      color: Theme.of(context).colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
       child: ListTile(
         onTap: onTap,
         leading: CircleAvatar(backgroundColor: warnaOlahraga.withValues(alpha: 0.1), child: Icon(icon, color: warnaOlahraga)),
@@ -537,19 +509,33 @@ class _WorkoutPlansTab extends StatelessWidget {
               ),
             ),
             if (docs.isEmpty)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
                   child: Padding(
-                    padding: EdgeInsets.all(28),
+                    padding: const EdgeInsets.all(28),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.fitness_center_outlined, size: 48, color: warnaOlahraga),
-                        SizedBox(height: 12),
-                        Text('Belum ada program latihan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                        SizedBox(height: 6),
-                        Text('Buat program sendiri: pilih tujuan, beberapa kelompok otot, alat, gerakan, set, repetisi, dan jadwal mingguan.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, height: 1.45)),
+                        Icon(
+                          Icons.fitness_center_outlined,
+                          size: 48,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Belum ada program latihan',
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Buat program sendiri: pilih tujuan, beberapa kelompok otot, alat, gerakan, set, repetisi, dan jadwal mingguan.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            height: 1.45,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -572,22 +558,105 @@ class _WorkoutPlansTab extends StatelessWidget {
                       elevation: 0,
                       color: Theme.of(context).colorScheme.surface,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13), side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
-                      child: ListTile(
+                      child: InkWell(
                         onTap: () => onOpenPlan(document),
-                        leading: CircleAvatar(backgroundColor: const Color(0xFFF4E8EB), child: Icon(Icons.fitness_center, color: warnaOlahraga)),
-                        title: Text(data['name']?.toString() ?? 'Program latihan', style: const TextStyle(fontWeight: FontWeight.w800)),
-                        subtitle: Text('${data['goal'] ?? 'Tujuan belum diatur'} • ${muscles.join(', ')}\n${exercises.length} gerakan • ±$duration menit${days.isEmpty ? '' : '\nJadwal: ${days.join(', ')}'}', style: const TextStyle(fontSize: 11, height: 1.45)),
-                        isThreeLine: true,
-                        trailing: PopupMenuButton<String>(
-                          tooltip: 'Kelola program',
-                          onSelected: (value) {
-                            if (value == 'edit') onEditPlan(document);
-                            if (value == 'delete') onDeletePlan(document);
-                          },
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(value: 'edit', child: Text('Ubah program')),
-                            PopupMenuItem(value: 'delete', child: Text('Hapus program')),
-                          ],
+                        borderRadius: BorderRadius.circular(13),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              CircleAvatar(
+                                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                child: Icon(Icons.fitness_center, color: Theme.of(context).colorScheme.onSurface),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      data['name']?.toString() ?? 'Program latihan',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.w800),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          flex: 5,
+                                          child: Text(
+                                            data['goal']?.toString() ?? 'Tujuan belum diatur',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 4,
+                                          child: Text(
+                                            muscles.isEmpty ? 'Otot belum dipilih' : muscles.join(', '),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.end,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Wrap(
+                                      spacing: 10,
+                                      runSpacing: 2,
+                                      children: [
+                                        Text(
+                                          '${exercises.length} gerakan',
+                                          maxLines: 1,
+                                          style: TextStyle(fontSize: 10.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                        ),
+                                        Text(
+                                          '±$duration menit',
+                                          maxLines: 1,
+                                          style: TextStyle(fontSize: 10.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                        ),
+                                        if (days.isNotEmpty)
+                                          Text(
+                                            days.join(', '),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontSize: 10.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              PopupMenuButton<String>(
+                                padding: EdgeInsets.zero,
+                                iconSize: 20,
+                                tooltip: 'Kelola program',
+                                onSelected: (value) {
+                                  if (value == 'edit') onEditPlan(document);
+                                  if (value == 'delete') onDeletePlan(document);
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(value: 'edit', child: Text('Ubah program')),
+                                  PopupMenuItem(value: 'delete', child: Text('Hapus program')),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     );
@@ -822,7 +891,7 @@ class _CreateWorkoutPlanDialogState extends State<_CreateWorkoutPlanDialog> {
                 children: _muscleOptions.map((muscle) => FilterChip(
                   label: Text(muscle),
                   selected: _selectedMuscles.contains(muscle),
-                  selectedColor: const Color(0xFFF0DDE2),
+                  selectedColor: Theme.of(context).colorScheme.primaryContainer,
                   onSelected: (selected) => setState(() {
                     if (selected) { _selectedMuscles.add(muscle); } else { _selectedMuscles.remove(muscle); }
                   }),
@@ -843,7 +912,7 @@ class _CreateWorkoutPlanDialogState extends State<_CreateWorkoutPlanDialog> {
               Row(
                 children: [
                   const Expanded(child: Text('Jadwal mingguan (opsional)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                  Text('±${_durationMinutes()} menit', style: const TextStyle(color: warnaOlahraga, fontWeight: FontWeight.w800, fontSize: 12)),
+                  Text('±${_durationMinutes()} menit', style: TextStyle(color: warnaOlahraga, fontWeight: FontWeight.w800, fontSize: 12)),
                 ],
               ),
               const SizedBox(height: 6),
@@ -1016,24 +1085,24 @@ class _WorkoutSessionPageState extends State<WorkoutSessionPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.planName), backgroundColor: Colors.white),
+      appBar: AppBar(title: Text(widget.planName)),
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
           Container(
             padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(color: warnaOlahraga, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(18)),
             child: Column(
               children: [
-                const Text('WAKTU LATIHAN', style: TextStyle(color: Colors.white70, letterSpacing: 1.2, fontSize: 11)),
+                Text('WAKTU LATIHAN', style: TextStyle(color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.72), letterSpacing: 1.2, fontSize: 11)),
                 const SizedBox(height: 8),
-                Text(_time, style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900)),
+                Text(_time, style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 38, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 8),
-                Text('${_completed.length} dari ${widget.exercises.length} gerakan selesai', style: const TextStyle(color: Colors.white70)),
+                Text('${_completed.length} dari ${widget.exercises.length} gerakan selesai', style: TextStyle(color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.72))),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: _finishing ? null : _togglePause,
-                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
+                  style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onPrimary, side: BorderSide(color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.65))),
                   icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
                   label: Text(_paused ? 'Lanjutkan timer' : 'Jeda timer'),
                 ),
@@ -1045,10 +1114,10 @@ class _WorkoutSessionPageState extends State<WorkoutSessionPage> {
           const SizedBox(height: 8),
           ...widget.exercises.asMap().entries.map((entry) => Card(
             elevation: 0,
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.surface,
             child: CheckboxListTile(
               value: _completed.contains(entry.key),
-              activeColor: warnaOlahraga,
+              activeColor: Theme.of(context).colorScheme.primary,
               title: Text(entry.value['name']?.toString() ?? 'Gerakan', style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(entry.value['mode'] == 'time'
                   ? '${entry.value['sets'] ?? 3} set × ${entry.value['durationSeconds'] ?? 30} detik • Istirahat ${entry.value['restSeconds'] ?? 60} detik'
@@ -1058,111 +1127,12 @@ class _WorkoutSessionPageState extends State<WorkoutSessionPage> {
           )),
           const SizedBox(height: 12),
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: warnaOlahraga, minimumSize: const Size.fromHeight(50)),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary, minimumSize: const Size.fromHeight(50)),
             onPressed: _finishing ? null : _finish,
             icon: const Icon(Icons.flag_outlined),
             label: Text(_finishing ? 'Menyimpan...' : 'Selesaikan sesi latihan'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SportProfileTab extends StatelessWidget {
-  const _SportProfileTab({required this.profile, required this.onManageAccounts, required this.onLogout});
-  final Map<String, dynamic> profile;
-  final VoidCallback onManageAccounts;
-  final Future<void> Function() onLogout;
-
-  @override
-  Widget build(BuildContext context) {
-    final accounts = NoctAccountService.savedAccounts;
-    return ListView(
-      padding: const EdgeInsets.all(18),
-      children: [
-        const Text('Saya', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 14),
-        Card(
-          elevation: 0,
-          color: Colors.white,
-          child: ListTile(
-            leading: const CircleAvatar(backgroundColor: Color(0xFFF0DDE2), child: Icon(Icons.person, color: warnaOlahraga)),
-            title: Text(profile['full_name']?.toString() ?? 'Pengguna NOCT', style: const TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text(profile['email']?.toString() ?? ''),
-          ),
-        ),
-        const SizedBox(height: 18),
-        const Text('Mode aplikasi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        const SizedBox(height: 8),
-        const NoctModeSelector(),
-        const SizedBox(height: 8),
-        const Text('Pilih Belajar untuk membuka CBT atau Olahraga untuk mengelola latihan.', style: TextStyle(color: Colors.black54, fontSize: 12, height: 1.4)),
-        const SizedBox(height: 18),
-        Card(
-          elevation: 0,
-          color: Colors.white,
-          child: ListTile(
-            leading: const Icon(Icons.switch_account_outlined, color: warnaOlahraga),
-            title: const Text('Kelola akun tersimpan', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text('${accounts.length} akun tersimpan di perangkat'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onManageAccounts,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          elevation: 0,
-          color: Colors.white,
-          child: ListTile(
-            leading: const Icon(Icons.logout, color: Colors.redAccent),
-            title: const Text('Keluar dari akun ini', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w700)),
-            onTap: onLogout,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-
-class _StrengthCompactNavigationBar extends StatelessWidget {
-  const _StrengthCompactNavigationBar({required this.selectedIndex, required this.onChanged});
-  final int selectedIndex;
-  final ValueChanged<int> onChanged;
-
-  static const List<IconData> _icons = [Icons.home_outlined, Icons.fitness_center_outlined, Icons.person_outline];
-  static const List<IconData> _selected = [Icons.home_rounded, Icons.fitness_center_rounded, Icons.person_rounded];
-  static const List<String> _labels = ['Beranda', 'Program', 'Saya'];
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      decoration: BoxDecoration(color: colors.surface, border: Border(top: BorderSide(color: colors.outlineVariant))),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 44,
-          child: Row(
-            children: List<Widget>.generate(_labels.length, (index) {
-              final selected = index == selectedIndex;
-              return Expanded(
-                child: InkWell(
-                  onTap: () => onChanged(index),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(selected ? _selected[index] : _icons[index], size: 18, color: selected ? colors.primary : colors.onSurfaceVariant),
-                      const SizedBox(height: 2),
-                      Text(_labels[index], style: TextStyle(fontSize: 8.5, height: 1, fontWeight: selected ? FontWeight.w800 : FontWeight.w500, color: selected ? colors.primary : colors.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
       ),
     );
   }

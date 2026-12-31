@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../app_theme.dart';
 import 'question_content.dart';
 
 /// Renderer jawaban untuk semua tipe soal. Nilai yang dikirim selalu dapat
@@ -123,9 +122,12 @@ class _QuestionAnswerInputState extends State<QuestionAnswerInput> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Pilih semua jawaban yang benar.',
-          style: TextStyle(fontSize: 12, color: Colors.black54),
+          style: TextStyle(
+            fontSize: 12,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 7),
         for (final letter in letters)
@@ -185,7 +187,7 @@ class _QuestionAnswerInputState extends State<QuestionAnswerInput> {
                 margin: const EdgeInsets.only(bottom: 9),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF7F9FC),
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Column(
@@ -244,10 +246,10 @@ class _QuestionAnswerInputState extends State<QuestionAnswerInput> {
           ? (onTap ?? () => widget.onChanged(value))
           : null,
       style: OutlinedButton.styleFrom(
-        foregroundColor: selected ? warnaUtama : const Color(0xFF343A40),
-        backgroundColor: selected ? const Color(0xFFE4EFFB) : Colors.white,
+        foregroundColor: selected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface,
+        backgroundColor: selected ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surface,
         side: BorderSide(
-          color: selected ? warnaUtama : const Color(0xFFD5DAE1),
+          color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outlineVariant,
         ),
       ),
       child: Text(label),
@@ -270,9 +272,9 @@ class _QuestionAnswerInputState extends State<QuestionAnswerInput> {
             _itemText(rightItems[index]),
     };
     if (leftItems.isEmpty || rightOptions.isEmpty) {
-      return const Text(
+      return Text(
         'Format soal menjodohkan belum lengkap. Hubungi pengawas.',
-        style: TextStyle(color: Colors.red, fontSize: 12),
+        style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12),
       );
     }
     return Column(
@@ -286,7 +288,7 @@ class _QuestionAnswerInputState extends State<QuestionAnswerInput> {
                 margin: const EdgeInsets.only(bottom: 9),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF7F9FC),
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Column(
@@ -389,12 +391,12 @@ class _QuestionAnswerInputState extends State<QuestionAnswerInput> {
         margin: const EdgeInsets.only(bottom: 9),
         padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFE4F4E8) : Colors.white,
+          color: selected ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(11),
           border: Border.all(
             color: selected
-                ? const Color(0xFF5DB47C)
-                : const Color(0xFFB8BEC6),
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.outlineVariant,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -409,8 +411,8 @@ class _QuestionAnswerInputState extends State<QuestionAnswerInput> {
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: selected
-                      ? const Color(0xFF267344)
-                      : const Color(0xFF30343A),
+                      ? Theme.of(context).colorScheme.onPrimaryContainer
+                      : Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ),
@@ -420,8 +422,8 @@ class _QuestionAnswerInputState extends State<QuestionAnswerInput> {
                 text: text,
                 fontSize: 14,
                 textColor: selected
-                    ? const Color(0xFF267344)
-                    : const Color(0xFF30343A),
+                    ? Theme.of(context).colorScheme.onPrimaryContainer
+                    : Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ],

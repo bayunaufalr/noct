@@ -1,7 +1,7 @@
 name: noct
 description: NOCT - platform belajar dan olahraga.
 publish_to: "none"
-version: 2.4.4+44
+version: 2.4.7+47
 environment:
   sdk: ">=3.9.0 <4.0.0"
 

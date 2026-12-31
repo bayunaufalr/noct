@@ -32,9 +32,9 @@ Dokumen ini membandingkan fitur dari dua sumber yang diunggah dengan modul yang 
 ## B. VoltStride — fitur dari sumber asli
 
 ### Navigasi dan beranda
-- Lima tab ala VoltStride: Beranda, Rute, Rekam, Lainnya, dan Saya.
+- Tiga tombol utama yang selalu terlihat: Beranda, Rekam (aksi utama yang dibuat menonjol), dan Saya. Ikon panah di atas bilah membuka menu ke atas untuk Rute, Lainnya, Riwayat, Latihan Kekuatan, dan Timer.
 - Dashboard dengan ringkasan aktivitas minggu ini, kalender ritme latihan, jarak/durasi/elevasi mingguan, aktivitas terbaru, dan sesi rencana hari ini.
-- Bilah navigasi NOCT dibuat lebih ringkas (44 px konten, di luar inset sistem) untuk mengurangi tinggi yang sebelumnya dikeluhkan. Tombol Rekam tetap menjadi aksi utama di tengah.
+- Bilah navigasi NOCT memakai shell yang sama untuk Belajar dan Olahraga, dengan tombol utama lebih proporsional dan area Rekam tetap menonjol di tengah.
 
 ### Perekaman aktivitas
 - Rekam lari, jalan, sepeda, interval, dan HIIT; pilihan indoor/outdoor.
@@ -55,7 +55,7 @@ Dokumen ini membandingkan fitur dari dua sumber yang diunggah dengan modul yang 
 - Ekspor data/prompt anonim dan impor JSON rencana latihan hasil AI. Ini adalah alur bantu AI berbasis file; bukan koneksi otomatis ke penyedia model AI.
 - Pengingat jadwal rutin atau tanggal tertentu, status selesai/tidak selesai, pencatatan aktivitas, dan pengulangan notifikasi Android.
 - Timer/stopwatch, timer interval, dan timer ronde tinju/agility dengan hitung mundur, ronde, waktu istirahat, jeda, skip, getaran, dan bunyi alarm pada Android.
-- Halaman akun VoltStride: foto profil, data tubuh, ringkasan latihan, statistik, histori aktivitas, pengingat/rencana, status sinkronisasi cloud, ekspor subset data latihan, privasi, pengaturan bahasa Indonesia/Inggris, dan tema terang/gelap/sistem.
+- Halaman akun VoltStride: foto profil, data tubuh, ringkasan latihan, statistik, histori aktivitas, pengingat/rencana, status sinkronisasi cloud, ekspor subset data latihan, privasi, pengaturan bahasa Indonesia/Inggris, dan tema terang/gelap/sistem. Switch Belajar/Olahraga berada di bagian paling atas tab Saya.
 
 ## C. Fitur tambahan NOCT yang bukan fitur asli VoltStride/CBT
 - Switch mode Belajar/Olahraga yang disimpan lokal dan tersedia di halaman Saya/profil; untuk admin/guru juga tersedia pada area dashboard.
@@ -63,7 +63,7 @@ Dokumen ini membandingkan fitur dari dua sumber yang diunggah dengan modul yang 
 - Sesi Firebase persisten dan daftar beberapa akun di perangkat. Password tidak disimpan. Akun yang masih memiliki sesi aktif dapat dipilih tanpa mengetik ulang password; akun yang benar-benar di-logout perlu login ulang.
 - Pendaftaran akun mandiri khusus olahraga dengan role `fitness_user`, tanpa membuat role siswa/guru/admin.
 - Penyusun program latihan kekuatan mandiri: tujuan massa otot/kekuatan/kebugaran/lari, pilihan beberapa kelompok otot, opsi pakai/tanpa alat, daftar alat, jadwal mingguan, tambah/hapus/urutkan gerakan, set, repetisi atau durasi, istirahat, perkiraan waktu, edit/hapus preset, timer, checklist sesi, serta penyimpanan sesi per UID.
-- Tema Olahraga memakai maroon dengan permukaan ivory/charcoal mengikuti gaya VoltStride; mode Belajar tetap memakai teal lembut. Halaman akun dan tab Olahraga memakai tema yang sesuai mode.
+- Kedua mode memakai palet netral hitam-putih, ivory, dan charcoal seperti gaya VoltStride awal. Mode terang/gelap/sistem dapat diubah dari tab Saya dan diterapkan secara konsisten ke CBT maupun Olahraga.
 
 ## D. Batas platform dan integrasi eksternal
 - GPS browser memerlukan HTTPS dan izin lokasi. Peta membutuhkan koneksi internet untuk tile peta.
@@ -74,7 +74,8 @@ Dokumen ini membandingkan fitur dari dua sumber yang diunggah dengan modul yang 
 - Rekomendasi bekal/makanan sebelum-selama-sesudah latihan dengan gram dan estimasi nutrisi adalah fitur tambahan NOCT yang masih perlu dibangun terpisah; ini bukan fitur yang ditemukan pada sumber VoltStride.
 
 ## E. Status integrasi dan pengujian
-- Modul VoltStride sudah disalin ke proyek utama dan dihubungkan ke shell tab Olahraga serta halaman akun. Tiga halaman sumber yang diganti adalah halaman login/Firebase setup/splash lama; fungsinya dialihkan ke login NOCT bersama, pendaftaran olahraga, konfigurasi Firebase bersama, dan splash NOCT.
+- Modul VoltStride sudah disalin ke proyek utama dan dihubungkan ke shell Olahraga; mode Belajar memakai shell navigasi utama yang serupa. Tiga tombol utama Beranda/Rekam/Saya selalu terlihat, sedangkan tab lain dibuka melalui menu yang mengembang ke atas. Tiga halaman sumber yang diganti adalah halaman login/Firebase setup/splash lama; fungsinya dialihkan ke login NOCT bersama, pendaftaran olahraga, konfigurasi Firebase bersama, dan splash NOCT.
 - Kode native Android memasangkan kanal sensor/pengingat VoltStride dengan kanal keamanan CBT pada MainActivity NOCT.
 - File legacy tetap disimpan untuk audit. Fitur Android perlu diuji di perangkat fisik; web perlu diuji lewat workflow Web.
-- Patch ini belum diklaim lulus `flutter analyze`, `flutter test`, APK build, Web build, atau pengujian perangkat. Setelah ZIP dipasang, jalankan analyze/test lokal seperti biasa; APK dan Web hanya dibangun lewat GitHub Actions.
+- PATCH 14 belum diklaim lulus `flutter analyze`, `flutter test`, APK build, Web build, atau pengujian perangkat. Setelah ZIP dipasang, jalankan analyze/test lokal seperti biasa; APK dan Web hanya dibangun lewat GitHub Actions.
+- `permission-denied` pada Penugasan/Notifikasi/Diskusi masih perlu diverifikasi terhadap data Firestore aktual. Rules mempertahankan batas sekolah/kelas/mapel dan mendukung alias field lama, tetapi query klien tetap memerlukan field canonical. Jangan membuat aturan baca publik sebagai jalan pintas.

@@ -84,12 +84,66 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
+    // Profil lama bisa memakai snake_case; baca alias secara aman tanpa
+    // mengurangi batas sekolah, kelas, atau mata pelajaran.
+    function mySchoolCode() {
+      let profile = myProfile();
+      return ('schoolCode' in profile)
+        ? profile.schoolCode
+        : (('school_code' in profile) ? profile.school_code : '');
+    }
+
+    function myClassName() {
+      let profile = myProfile();
+      return ('className' in profile)
+        ? profile.className
+        : (('class_name' in profile) ? profile.class_name : '');
+    }
+
+    function mySubjects() {
+      let profile = myProfile();
+      let subjects = ('subjects' in profile)
+        ? profile.subjects
+        : (('mata_pelajaran' in profile) ? profile.mata_pelajaran : []);
+      return subjects is list ? subjects : [];
+    }
+
+    function contentSchoolCode(data) {
+      return ('schoolCode' in data)
+        ? data.schoolCode
+        : (('school_code' in data) ? data.school_code : '');
+    }
+
+    function contentTargetClasses(data) {
+      return ('targetClasses' in data)
+        ? data.targetClasses
+        : (('target_classes' in data) ? data.target_classes : []);
+    }
+
+    function contentSubject(data) {
+      return ('subject' in data)
+        ? data.subject
+        : (('subject_name' in data) ? data.subject_name : '');
+    }
+
+    function contentIsPublished(data) {
+      return ('isPublished' in data)
+        ? data.isPublished
+        : (('is_published' in data) ? data.is_published : false);
+    }
+
+    function contentIsActive(data) {
+      return ('isActive' in data)
+        ? data.isActive
+        : (('is_active' in data) ? data.is_active : false);
+    }
+
     function isPlatformAdmin() {
       return signedIn() && myProfile().role == 'platform_admin';
     }
 
     function sameSchool(schoolCode) {
-      return signedIn() && (isPlatformAdmin() || myProfile().schoolCode == schoolCode);
+      return signedIn() && (isPlatformAdmin() || mySchoolCode() == schoolCode);
     }
 
     function isStudent() {
@@ -111,8 +165,8 @@ service cloud.firestore {
     function canAccessSubject(subject) {
       return isAdmin() || (
         isTeacher()
-        && myProfile().subjects is list
-        && subject in myProfile().subjects
+        && mySubjects() is list
+        && subject in mySubjects()
       );
     }
 
@@ -140,8 +194,8 @@ service cloud.firestore {
           myProfile().role in ['admin', 'super_admin', 'platform_admin']
           || (
             myProfile().role == 'teacher'
-            && myProfile().subjects is list
-            && attempt.subject in myProfile().subjects
+            && mySubjects() is list
+            && attempt.subject in mySubjects()
           )
         );
     }
@@ -162,18 +216,19 @@ service cloud.firestore {
     // Hak baca siswa dipisahkan dari hak baca staf agar pemeriksaan tenant,
     // status publikasi, dan kelas tujuan dinilai secara eksplisit.
     function studentCanReadClassContent(data) {
+      let targetClasses = contentTargetClasses(data);
       return signedIn()
         && myProfile().role == 'student'
-        && data.schoolCode == myProfile().schoolCode
-        && data.isPublished == true
-        && data.targetClasses is list
-        && myProfile().className in data.targetClasses;
+        && contentSchoolCode(data) == mySchoolCode()
+        && contentIsPublished(data) == true
+        && targetClasses is list
+        && myClassName() in targetClasses;
     }
 
     function staffCanReadClassContent(data) {
       return isStaff()
-        && sameSchool(data.schoolCode)
-        && canAccessSubject(data.subject);
+        && sameSchool(contentSchoolCode(data))
+        && canAccessSubject(contentSubject(data));
     }
 
     function canReadClassContent(data) {
@@ -183,23 +238,24 @@ service cloud.firestore {
 
     function canManageClassContent(data) {
       return isStaff()
-        && sameSchool(data.schoolCode)
-        && canAccessSubject(data.subject);
+        && sameSchool(contentSchoolCode(data))
+        && canAccessSubject(contentSubject(data));
     }
 
     function studentCanReadDiscussionRoom(room) {
+      let targetClasses = contentTargetClasses(room);
       return signedIn()
         && myProfile().role == 'student'
-        && room.schoolCode == myProfile().schoolCode
-        && room.isActive == true
-        && room.targetClasses is list
-        && myProfile().className in room.targetClasses;
+        && contentSchoolCode(room) == mySchoolCode()
+        && contentIsActive(room) == true
+        && targetClasses is list
+        && myClassName() in targetClasses;
     }
 
     function staffCanReadDiscussionRoom(room) {
       return isStaff()
-        && sameSchool(room.schoolCode)
-        && canAccessSubject(room.subject);
+        && sameSchool(contentSchoolCode(room))
+        && canAccessSubject(contentSubject(room));
     }
 
     function canReadDiscussionRoom(roomId) {
@@ -210,7 +266,8 @@ service cloud.firestore {
 
     function canAccessSubmission(data) {
       return (isStudent() && data.studentId == request.auth.uid)
-        || (sameSchool(data.schoolCode) && isStaff() && canAccessSubject(data.subject));
+        || (sameSchool(contentSchoolCode(data)) && isStaff()
+          && canAccessSubject(contentSubject(data)));
     }
 
     function assignmentForSubmission(submissionId) {
@@ -233,7 +290,7 @@ service cloud.firestore {
       let assignment = assignmentForSubmission(submissionId);
       return isStudent()
         && submission.studentId == request.auth.uid
-        && submission.schoolCode == myProfile().schoolCode
+        && contentSchoolCode(submission) == mySchoolCode()
         && submission.status == 'submitted'
         && request.time <= assignment.dueAt;
     }
@@ -248,11 +305,11 @@ service cloud.firestore {
       let assignment = get(/databases/$(database)/documents/assignments/$(data.assignmentId)).data;
       return isStudent()
         && data.studentId == request.auth.uid
-        && data.schoolCode == myProfile().schoolCode
-        && assignment.schoolCode == myProfile().schoolCode
-        && assignment.isPublished == true
-        && assignment.targetClasses is list
-        && myProfile().className in assignment.targetClasses
+        && contentSchoolCode(data) == mySchoolCode()
+        && contentSchoolCode(assignment) == mySchoolCode()
+        && contentIsPublished(assignment) == true
+        && contentTargetClasses(assignment) is list
+        && myClassName() in contentTargetClasses(assignment)
         && request.time <= assignment.dueAt
         && data.attachments is list
         && data.attachmentIds is list
@@ -283,7 +340,7 @@ service cloud.firestore {
         ) || (
           signedIn()
           && myProfile().role in ['admin', 'super_admin']
-          && myProfile().schoolCode == schoolCode
+          && mySchoolCode() == schoolCode
           && request.resource.data.schoolCode == schoolCode
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'schoolName', 'shortName', 'tagline', 'logoUrl', 'isActive', 'updatedAt'
@@ -296,13 +353,13 @@ service cloud.firestore {
         || (
           signedIn()
           && isStaff()
-          && sameSchool(resource.data.schoolCode)
-          && (isAdmin() || canAccessSubject(resource.data.subject))
+          && sameSchool(contentSchoolCode(resource.data))
+          && (isAdmin() || canAccessSubject(contentSubject(resource.data)))
         );
       allow list: if signedIn()
         && isStaff()
-        && sameSchool(resource.data.schoolCode)
-        && (isAdmin() || canAccessSubject(resource.data.subject));
+        && sameSchool(contentSchoolCode(resource.data))
+        && (isAdmin() || canAccessSubject(contentSubject(resource.data)));
       allow create: if canCreateFitnessProfile(userId) || (
           signedIn()
           && (
@@ -343,7 +400,7 @@ service cloud.firestore {
         ) || (
           signedIn()
           && myProfile().role == 'admin'
-          && myProfile().schoolCode == resource.data.schoolCode
+          && mySchoolCode() == resource.data.schoolCode
           && request.resource.data.schoolCode == resource.data.schoolCode
           && request.resource.data.role == resource.data.role
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -353,7 +410,7 @@ service cloud.firestore {
         ) || (
           signedIn()
           && myProfile().role == 'super_admin'
-          && myProfile().schoolCode == resource.data.schoolCode
+          && mySchoolCode() == resource.data.schoolCode
           && request.resource.data.schoolCode == resource.data.schoolCode
         ) || (
           isPlatformAdmin()
@@ -410,6 +467,52 @@ service cloud.firestore {
       match /nutritionPlans/{planId} {
         allow read, write: if ownsUserPath(userId);
       }
+
+
+      // Rencana belajar bersifat privat per akun, terpisah dari konten/tugas sekolah.
+      match /studyPlans/{planId} {
+        allow get, list: if ownsUserPath(userId);
+        allow create: if ownsUserPath(userId)
+          && request.resource.data.keys().hasOnly([
+            'title', 'subject', 'notes', 'scheduledAt', 'durationMinutes',
+            'completed', 'createdAt', 'updatedAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 140
+          && request.resource.data.subject is string
+          && request.resource.data.subject.size() > 0
+          && request.resource.data.subject.size() <= 100
+          && request.resource.data.notes is string
+          && request.resource.data.notes.size() <= 2000
+          && request.resource.data.scheduledAt is timestamp
+          && request.resource.data.durationMinutes is int
+          && request.resource.data.durationMinutes >= 5
+          && request.resource.data.durationMinutes <= 720
+          && request.resource.data.completed == false
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if ownsUserPath(userId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'subject', 'notes', 'scheduledAt', 'durationMinutes',
+            'completed', 'updatedAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 140
+          && request.resource.data.subject is string
+          && request.resource.data.subject.size() > 0
+          && request.resource.data.subject.size() <= 100
+          && request.resource.data.notes is string
+          && request.resource.data.notes.size() <= 2000
+          && request.resource.data.scheduledAt is timestamp
+          && request.resource.data.durationMinutes is int
+          && request.resource.data.durationMinutes >= 5
+          && request.resource.data.durationMinutes <= 720
+          && request.resource.data.completed is bool
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if ownsUserPath(userId);
+      }
     }
 
     match /exams/{examId} {
@@ -457,7 +560,7 @@ service cloud.firestore {
 
       allow create: if isStudent()
         && request.resource.data.studentId == request.auth.uid
-        && request.resource.data.schoolCode == myProfile().schoolCode
+        && request.resource.data.schoolCode == mySchoolCode()
         && request.resource.data.status == 'in_progress'
         && request.resource.data.startedAt == request.time
         && request.resource.data.minimumDurationMinutes is int
@@ -735,7 +838,7 @@ service cloud.firestore {
       allow create: if isStudent()
         && myProfile().accessLoggingConsent == true
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.schoolCode == myProfile().schoolCode
+        && request.resource.data.schoolCode == mySchoolCode()
         && request.resource.data.role == 'student'
         && request.resource.data.keys().hasOnly([
           'userId', 'userName', 'schoolCode', 'className', 'role',

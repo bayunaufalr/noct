@@ -50,7 +50,7 @@ class AdminWorkspacePage extends StatelessWidget {
       child: Column(
         children: [
           Material(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.surface,
             child: TabBar(
               isScrollable: true,
               tabAlignment: TabAlignment.start,
@@ -185,7 +185,7 @@ class _PlatformAdministrationPanelState
       padding: const EdgeInsets.all(14),
       children: [
         Card(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           elevation: 0,
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -222,7 +222,7 @@ class _PlatformAdministrationPanelState
         ),
         const SizedBox(height: 12),
         Card(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           elevation: 0,
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -356,7 +356,7 @@ class _PlatformAdministrationPanelState
                     const SizedBox(height: 8),
                     Text(
                       'Administrator Utama dapat memilih sekolah mana pun. Untuk masuk ke sekolah lain pada APK, gunakan kode sekolah tersebut pada layar login.',
-                      style: TextStyle(fontSize: 11, color: Colors.black54),
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 );
@@ -366,7 +366,7 @@ class _PlatformAdministrationPanelState
         ),
         const SizedBox(height: 12),
         Card(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           elevation: 0,
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -482,10 +482,10 @@ class _StudentAccountPanelState extends State<_StudentAccountPanel> {
           constraints: const BoxConstraints(maxWidth: 560),
           child: Card(
             elevation: 0,
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: Color(0xFFE0E7EF)),
+              side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
             ),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -504,9 +504,9 @@ class _StudentAccountPanelState extends State<_StudentAccountPanel> {
                     const SizedBox(height: 5),
                     Text(
                       'Akun dibuat pada Firebase Authentication dan profil siswa disimpan pada sekolah ${widget.profile['school_code'] ?? '-'}.',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Colors.black54,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -581,12 +581,12 @@ class _StudentAccountPanelState extends State<_StudentAccountPanel> {
                     FilledButton.icon(
                       onPressed: _busy ? null : _createStudent,
                       icon: _busy
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 16,
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Colors.white,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             )
                           : const Icon(Icons.person_add_alt_1),
@@ -865,9 +865,9 @@ class _CreateExamPanelState extends State<_CreateExamPanel> {
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 5),
-        const Text(
+        Text(
           'Tempelkan JSON berisi semua jenis soal. Kunci jawaban disimpan terpisah dari soal yang dibaca siswa.',
-          style: TextStyle(color: Colors.black54, fontSize: 12, height: 1.45),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.45),
         ),
         const SizedBox(height: 12),
         _field(_title, 'Judul ujian'),
@@ -883,7 +883,7 @@ class _CreateExamPanelState extends State<_CreateExamPanel> {
         ),
         Card(
           elevation: 0,
-          color: const Color(0xFFF4F7FB),
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -984,26 +984,26 @@ class _CreateExamPanelState extends State<_CreateExamPanel> {
           child: FilledButton.icon(
             onPressed: _busy ? null : _saveExam,
             icon: _busy
-                ? const SizedBox(
+                ? SizedBox(
                     width: 17,
                     height: 17,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onPrimary,
                     ),
                   )
                 : const Icon(Icons.cloud_upload_outlined),
             label: Text(_busy ? 'Menyimpan...' : 'Simpan ujian'),
             style: FilledButton.styleFrom(
               backgroundColor: warnaUtama,
-              foregroundColor: Colors.white,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
             ),
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Jenis: single_choice, multiple_choice, true_false, matching, short_answer, essay. Contoh format JSON lengkap tersedia pada folder docs.',
-          style: TextStyle(color: Colors.black54, fontSize: 10, height: 1.4),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 10, height: 1.4),
         ),
       ],
     );
@@ -1055,6 +1055,7 @@ class _EditExamPanel extends StatelessWidget {
         (profile['subjects'] is! List ||
             (profile['subjects'] as List).isEmpty)) {
       return _emptyMessage(
+        context,
         'Akun guru belum memiliki mapel. Hubungi Administrator.',
       );
     }
@@ -1072,7 +1073,7 @@ class _EditExamPanel extends StatelessWidget {
       stream: query.snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return _emptyMessage('Gagal membaca ujian: ${snapshot.error}');
+          return _emptyMessage(context, 'Gagal membaca ujian: ${snapshot.error}');
         }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -1084,7 +1085,7 @@ class _EditExamPanel extends StatelessWidget {
             ),
           );
         if (docs.isEmpty) {
-          return _emptyMessage('Belum ada ujian yang dapat dikelola.');
+          return _emptyMessage(context, 'Belum ada ujian yang dapat dikelola.');
         }
         return ListView(
           padding: const EdgeInsets.all(12),
@@ -1279,6 +1280,7 @@ class _GradePanel extends StatelessWidget {
         (profile['subjects'] is! List ||
             (profile['subjects'] as List).isEmpty)) {
       return _emptyMessage(
+        context,
         'Akun guru belum memiliki mapel. Hubungi Administrator.',
       );
     }
@@ -1296,7 +1298,7 @@ class _GradePanel extends StatelessWidget {
       stream: query.snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return _emptyMessage('Gagal membaca hasil ujian: ${snapshot.error}');
+          return _emptyMessage(context, 'Gagal membaca hasil ujian: ${snapshot.error}');
         }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -1334,7 +1336,7 @@ class _GradePanel extends StatelessWidget {
                   ),
             );
         if (docs.isEmpty) {
-          return _emptyMessage('Belum ada hasil yang perlu dinilai.');
+          return _emptyMessage(context, 'Belum ada hasil yang perlu dinilai.');
         }
         return ListView(
           padding: const EdgeInsets.all(12),
@@ -1416,7 +1418,7 @@ class _GradePanel extends StatelessWidget {
                   children: manualQuestions.map((q) {
                     final id = q['id'].toString();
                     return Card(
-                      color: const Color(0xFFF5F8FC),
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
                       elevation: 0,
                       child: Padding(
                         padding: const EdgeInsets.all(10),
@@ -1988,13 +1990,15 @@ double _estimateTheta(List<MapEntry<int, double>> responses) {
 
 double _exp(double value) => math.exp(value.clamp(-40.0, 40.0));
 
-Widget _emptyMessage(String message) => Center(
+Widget _emptyMessage(BuildContext context, String message) => Center(
   child: Padding(
     padding: const EdgeInsets.all(24),
     child: Text(
       message,
       textAlign: TextAlign.center,
-      style: const TextStyle(color: Colors.black54),
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
     ),
   ),
 );

@@ -2,10 +2,12 @@
 
 ## Shell aplikasi utama
 - `NoctAuthGate` mengarahkan akun berdasarkan profil dan mode yang dipilih.
-- Mode Olahraga memiliki shell lima tab ala VoltStride.
-- Mode Belajar mempertahankan dashboard dan fungsi CBT.
+- Mode Olahraga memakai modul dan desain VoltStride. Mode Belajar memakai shell navigasi utama yang sama agar CBT tidak terasa sebagai aplikasi terpisah.
+- Navigasi bawah memperlihatkan Beranda, Rekam, dan Saya; tombol panah menampilkan tab tambahan seperti Rute, Penugasan, Notifikasi, Diskusi, Latihan Kekuatan, dan Timer.
+- Switch Belajar/Olahraga berada di bagian paling atas tab Saya pada kedua mode.
 - Mode aktif disimpan lokal agar tetap diingat saat aplikasi dibuka kembali.
-- Akun tersimpan memakai instance Firebase Auth bernama per akun; password tidak disimpan.
+- Tema hitam-putih/ivory/charcoal terang dan gelap dipakai lintas mode, mengikuti desain VoltStride awal.
+- Akun tersimpan memakai instance Firebase Auth bernama per akun; password tidak disimpan. Logout dari tab Saya beralih ke sesi tamu tanpa menghapus sesi tersimpan.
 
 ## Modul VoltStride di proyek utama
 Semua file Dart VoltStride yang bukan halaman Firebase setup/login/splash lama sudah tersedia di `lib/features/`, `lib/screens/`, `lib/services/`, `lib/models/`, dan `lib/theme/`. Login dan Firebase setup dialihkan ke layanan NOCT bersama; splash diganti splash NOCT. Native HR BLE, step events, alarm/reminder, settings, dan ekspor file diintegrasikan pada MainActivity NOCT.

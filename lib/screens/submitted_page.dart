@@ -64,15 +64,16 @@ class SubmittedPage extends StatelessWidget {
     final showScore = result['show_score'] == true;
     final score = result['score'];
     final maxScore = result['max_score'];
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: colors.surface,
       body: SafeArea(
         child: Column(
           children: [
             Container(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: Color(0xFFE1E4E8))),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: colors.outlineVariant)),
               ),
               child: Row(
                 children: [
@@ -92,13 +93,14 @@ class SubmittedPage extends StatelessWidget {
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Kembali ke dashboard',
                     onPressed: () => Navigator.of(context).pushAndRemoveUntil(
                       MaterialPageRoute(
                         builder: (_) => DashboardPage(profile: profile),
                       ),
                       (_) => false,
                     ),
-                    icon: const Icon(Icons.logout, color: Colors.redAccent),
+                    icon: const Icon(Icons.arrow_back_rounded),
                   ),
                 ],
               ),
@@ -111,8 +113,8 @@ class SubmittedPage extends StatelessWidget {
                     result['force_ended'] == true
                         ? 'Ujian dihentikan administrator'
                         : 'Jawaban telah dikumpulkan',
-                    style: const TextStyle(
-                      color: warnaUtama,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
                     ),
@@ -128,47 +130,47 @@ class SubmittedPage extends StatelessWidget {
                   const SizedBox(height: 5),
                   Text(
                     exam['subject'] as String? ?? '',
-                    style: const TextStyle(color: Colors.black54, fontSize: 13),
+                    style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
                   ),
                   const SizedBox(height: 22),
                   Text(
                     result['force_ended'] == true
                         ? 'Sesi ujian ini telah dihentikan oleh administrator. Hubungi pengawas atau guru untuk informasi lebih lanjut.'
                         : 'Terima kasih. Jawaban ujian Anda telah berhasil dikirim.',
-                    style: const TextStyle(height: 1.6, color: Colors.black87),
+                    style: TextStyle(height: 1.6, color: colors.onSurface),
                   ),
                   if (showScore) ...[
                     const SizedBox(height: 24),
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEAF3FF),
+                        color: Theme.of(context).colorScheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Nilai Anda',
-                            style: TextStyle(color: Color(0xFF3C536F)),
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                           const SizedBox(height: 8),
                           if (score == null)
-                            const Text(
+                            Text(
                               'Jawaban sudah diterima. Nilai akan muncul setelah guru melakukan penilaian.',
                               style: TextStyle(
                                 fontSize: 13,
                                 height: 1.5,
-                                color: Color(0xFF3C536F),
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             )
                           else
                             Text(
                               '$score / $maxScore',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 30,
                                 fontWeight: FontWeight.w800,
-                                color: warnaUtama,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                         ],
@@ -198,9 +200,9 @@ class SubmittedPage extends StatelessWidget {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(13),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF7F9FC),
+                          color: Theme.of(context).colorScheme.surfaceContainerLow,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -223,18 +225,18 @@ class SubmittedPage extends StatelessWidget {
                             const SizedBox(height: 8),
                             Text(
                               'Jawaban Anda: ${_answerLabel(item['selectedAnswer'] ?? item['selectedOption'])}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFF2458A6),
+                                color: colors.onSurface,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             if (result['show_answer_key'] == true)
                               Text(
                                 'Kunci: ${_answerLabel(item['correctOption'] ?? item['correctOptions'] ?? item['correctAnswers'] ?? item['correctPairs'])}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: Color(0xFF27834A),
+                                  color: colors.onSurfaceVariant,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -254,9 +256,9 @@ class SubmittedPage extends StatelessWidget {
                                 ),
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? const Color(0xFFE4EFFB)
+                                      ? Theme.of(context).colorScheme.primaryContainer
                                       : isCorrect
-                                      ? const Color(0xFFE7F4EA)
+                                      ? Theme.of(context).colorScheme.surfaceContainerHighest
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
@@ -271,22 +273,22 @@ class SubmittedPage extends StatelessWidget {
                                       ),
                                     ),
                                     if (isSelected)
-                                      const Text(
+                                      Text(
                                         'Jawaban peserta',
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w700,
-                                          color: Color(0xFF2458A6),
+                                          color: colors.primary,
                                         ),
                                       ),
                                     if (isCorrect &&
                                         result['show_answer_key'] == true)
-                                      const Text(
+                                      Text(
                                         'Kunci',
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w700,
-                                          color: Color(0xFF27834A),
+                                          color: colors.onSurfaceVariant,
                                         ),
                                       ),
                                   ],
@@ -302,9 +304,9 @@ class SubmittedPage extends StatelessWidget {
                               const SizedBox(height: 5),
                               Text(
                                 'Pembahasan: ${item['explanation']}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.black54,
+                                  color: colors.onSurfaceVariant,
                                 ),
                               ),
                             ],

@@ -6,14 +6,13 @@ import 'package:flutter/material.dart';
 import '../app_theme.dart';
 import '../services/backend_service.dart';
 import '../utils/admin_role_labels.dart';
-import '../widgets/noct_mode_selector.dart';
 import '../widgets/question_content.dart';
 import 'admin_workspace_page.dart';
-import 'student_login_page.dart';
 
 class AdminDashboardPage extends StatefulWidget {
-  const AdminDashboardPage({super.key, required this.profile});
+  const AdminDashboardPage({super.key, required this.profile, this.embedded = false});
   final Map<String, dynamic> profile;
+  final bool embedded;
 
   @override
   State<AdminDashboardPage> createState() => _AdminDashboardPageState();
@@ -23,7 +22,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   late final List<String> _subjects;
   late final Query<Map<String, dynamic>> _attemptQuery;
   late final Query<Map<String, dynamic>> _examQuery;
-  bool _leaving = false;
 
   bool get _isTeacher => widget.profile['role'] == 'teacher';
   String get _displayName => administratorDisplayName(
@@ -40,7 +38,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     _subjects = List<String>.from(
       widget.profile['subjects'] ?? const <String>[],
     );
-    final schoolCode = widget.profile['school_code'];
+    final schoolCode = widget.profile['school_code'] ?? widget.profile['schoolCode'];
     Query<Map<String, dynamic>> attempts = BackendService.db
         .collection('attempts')
         .where('schoolCode', isEqualTo: schoolCode);
@@ -54,30 +52,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
     _attemptQuery = attempts;
     _examQuery = exams;
-  }
-
-  Future<void> _confirmLogout() async {
-    if (_leaving) return;
-    final answer = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Keluar dari akun administrator?'),
-        content: const Text('Anda akan kembali ke halaman login.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('BATAL'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('KELUAR'),
-          ),
-        ],
-      ),
-    );
-    if (answer != true || !mounted) return;
-    setState(() => _leaving = true);
-    await BackendService.signOut();
   }
 
   Future<void> _forceEnd(String attemptId) async {
@@ -119,30 +93,38 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
   }
 
+  PreferredSizeWidget _adminTabBar() => const PreferredSize(
+        preferredSize: Size.fromHeight(54),
+        child: TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: [
+            Tab(icon: Icon(Icons.monitor_heart_outlined), text: 'Pantau siswa'),
+            Tab(icon: Icon(Icons.history), text: 'Riwayat'),
+            Tab(icon: Icon(Icons.assignment_outlined), text: 'Ujian & pratinjau'),
+            Tab(icon: Icon(Icons.admin_panel_settings_outlined), text: 'Kelola & nilai'),
+          ],
+        ),
+      );
+
+  Widget _adminTabView() => TabBarView(
+        children: [
+          _LiveAttemptsTab(query: _attemptQuery, onForceEnd: _forceEnd),
+          _HistoryTab(query: _attemptQuery),
+          _ExamListTab(query: _examQuery),
+          AdminWorkspacePage(profile: widget.profile),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     if (_isTeacher && _subjects.isEmpty) {
       return PopScope<void>(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, result) {
-          if (!didPop) _confirmLogout();
-        },
+        canPop: true,
         child: Scaffold(
-          appBar: AppBar(
-            title: const Text('Dashboard Guru'),
-            actions: [
-              const NoctModeSelector(compact: true),
-              IconButton(
-                tooltip: 'Ganti akun',
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StudentLoginPage(showAccountChooser: true))),
-                icon: const Icon(Icons.switch_account_outlined),
-              ),
-              IconButton(
-                onPressed: _confirmLogout,
-                icon: const Icon(Icons.logout),
-              ),
-            ],
-          ),
+          appBar: widget.embedded
+              ? null
+              : AppBar(title: const Text('Dashboard Guru')),
           body: const Center(
             child: Padding(
               padding: EdgeInsets.all(24),
@@ -157,75 +139,76 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
 
     return PopScope<void>(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) _confirmLogout();
-      },
+      canPop: true,
       child: DefaultTabController(
         length: 4,
         child: Scaffold(
-          appBar: AppBar(
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _displayName,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+          appBar: widget.embedded
+              ? null
+              : AppBar(
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _displayName,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        _roleLabel,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ],
                   ),
+                  bottom: _adminTabBar(),
                 ),
-                Text(
-                  _roleLabel,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    letterSpacing: 1,
-                    color: Colors.black54,
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              const NoctModeSelector(compact: true),
-              IconButton(
-                tooltip: 'Ganti akun',
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StudentLoginPage(showAccountChooser: true))),
-                icon: const Icon(Icons.switch_account_outlined),
-              ),
-              IconButton(
-                tooltip: 'Keluar',
-                onPressed: _confirmLogout,
-                icon: const Icon(Icons.logout),
-              ),
-            ],
-            bottom: const TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: [
-                Tab(
-                  icon: Icon(Icons.monitor_heart_outlined),
-                  text: 'Pantau siswa',
-                ),
-                Tab(icon: Icon(Icons.history), text: 'Riwayat'),
-                Tab(
-                  icon: Icon(Icons.assignment_outlined),
-                  text: 'Ujian & pratinjau',
-                ),
-                Tab(
-                  icon: Icon(Icons.admin_panel_settings_outlined),
-                  text: 'Kelola & nilai',
-                ),
-              ],
-            ),
-          ),
-          body: TabBarView(
-            children: [
-              _LiveAttemptsTab(query: _attemptQuery, onForceEnd: _forceEnd),
-              _HistoryTab(query: _attemptQuery),
-              _ExamListTab(query: _examQuery),
-              AdminWorkspacePage(profile: widget.profile),
-            ],
-          ),
+          body: widget.embedded
+              ? Column(
+                  children: [
+                    Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 15, 18, 9),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _roleLabel,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    letterSpacing: 1,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          _adminTabBar(),
+                        ],
+                      ),
+                    ),
+                    Expanded(child: _adminTabView()),
+                  ],
+                )
+              : _adminTabView(),
         ),
       ),
     );
@@ -307,10 +290,10 @@ class _ActiveAttemptCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFE0E7EF)),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -334,19 +317,19 @@ class _ActiveAttemptCard extends StatelessWidget {
                           Flexible(
                             child: Text(
                               data['studentName']?.toString() ?? 'Siswa',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: warnaUtama,
+                                color: Theme.of(context).colorScheme.onSurface,
                                 decoration: TextDecoration.underline,
                               ),
                             ),
                           ),
                           const SizedBox(width: 5),
-                          const Icon(
+                          Icon(
                             Icons.open_in_new,
                             size: 14,
-                            color: warnaUtama,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ],
                       ),
@@ -361,7 +344,7 @@ class _ActiveAttemptCard extends StatelessWidget {
             ),
             Text(
               '${data['className'] ?? '-'} • ${data['subject'] ?? '-'}',
-              style: const TextStyle(color: Colors.black54, fontSize: 12),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
             ),
             const SizedBox(height: 8),
             Text(
@@ -370,11 +353,11 @@ class _ActiveAttemptCard extends StatelessWidget {
             ),
             Text(
               'Pembuat: ${data['createdByName'] ?? 'Guru/Admin'}',
-              style: const TextStyle(fontSize: 11, color: Colors.black54),
+              style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             Text(
               'Mulai: ${_dateLabel(data['startedAt'])}',
-              style: const TextStyle(fontSize: 11, color: Colors.black54),
+              style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             Row(
               children: [
@@ -401,7 +384,7 @@ class _ActiveAttemptCard extends StatelessWidget {
                 icon: const Icon(Icons.stop_circle_outlined),
                 label: const Text('Akhiri ujian siswa'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red.shade700,
+                  foregroundColor: Theme.of(context).colorScheme.error,
                 ),
               ),
             ),
@@ -445,7 +428,7 @@ Future<void> _showFullStudentLog(
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: Theme.of(context).colorScheme.surface,
     builder: (sheetContext) => DraggableScrollableSheet(
       expand: false,
       initialChildSize: .92,
@@ -469,9 +452,9 @@ Future<void> _showFullStudentLog(
                       ),
                       Text(
                         '${data['studentNumber'] ?? '-'} • ${data['className'] ?? '-'} • ${data['subject'] ?? '-'}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: Colors.black54,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -479,9 +462,9 @@ Future<void> _showFullStudentLog(
                 ),
                 IconButton(
                   tooltip: 'Bersihkan seluruh log',
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_sweep_outlined,
-                    color: Colors.red,
+                    color: Theme.of(context).colorScheme.error,
                   ),
                   onPressed: () async {
                     final confirm = await showDialog<bool>(
@@ -597,13 +580,13 @@ Future<void> _showFullStudentLog(
                         Chip(
                           label: Text('$flagged indikasi perlu ditinjau'),
                           backgroundColor: flagged > 0
-                              ? const Color(0xFFFFE5E5)
-                              : const Color(0xFFE8F5E9),
+                              ? Theme.of(context).colorScheme.errorContainer
+                              : Theme.of(context).colorScheme.surfaceContainerHigh,
                           side: BorderSide.none,
                           labelStyle: TextStyle(
                             color: flagged > 0
-                                ? Colors.red.shade900
-                                : Colors.green.shade900,
+                                ? Theme.of(context).colorScheme.onErrorContainer
+                                : Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -628,9 +611,9 @@ Future<void> _showFullStudentLog(
                       'Sistem operasi: ${events.firstWhere((event) => event['androidRelease'] != null, orElse: () => <String, dynamic>{})['androidRelease'] ?? events.firstWhere((event) => event['osVersion'] != null, orElse: () => <String, dynamic>{})['osVersion'] ?? '-'}',
                       style: const TextStyle(fontSize: 11),
                     ),
-                    const Text(
+                    Text(
                       'Lokasi dari IP adalah perkiraan jaringan, bukan GPS.',
-                      style: TextStyle(fontSize: 10, color: Colors.black54),
+                      style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: 8),
                     ...docs.asMap().entries.map((entry) {
@@ -644,13 +627,11 @@ Future<void> _showFullStudentLog(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
                           color: risky
-                              ? const Color(0xFFFFF0F0)
-                              : const Color(0xFFF5F8FC),
+                              ? Theme.of(context).colorScheme.errorContainer
+                              : Theme.of(context).colorScheme.surfaceContainerHigh,
                           borderRadius: BorderRadius.circular(9),
                           border: Border.all(
-                            color: risky
-                                ? const Color(0xFFE3A1A1)
-                                : const Color(0xFFE0E7EF),
+                            color: Theme.of(context).colorScheme.outlineVariant,
                           ),
                         ),
                         child: Row(
@@ -661,7 +642,7 @@ Future<void> _showFullStudentLog(
                                   ? Icons.warning_amber_rounded
                                   : Icons.circle,
                               size: 17,
-                              color: risky ? Colors.red.shade700 : warnaUtama,
+                              color: risky ? Theme.of(context).colorScheme.error : warnaUtama,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -674,23 +655,23 @@ Future<void> _showFullStudentLog(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       color: risky
-                                          ? Colors.red.shade900
-                                          : Colors.black87,
+                                          ? Theme.of(context).colorScheme.onErrorContainer
+                                          : Theme.of(context).colorScheme.onSurface,
                                     ),
                                   ),
                                   Text(
                                     '${_dateLabel(log['createdAt'])} • Soal ${log['questionOrdinal'] ?? '-'} • ID ${log['questionId'] ?? '-'}${duration != null ? ' • Durasi ${duration}s' : ''}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 10,
-                                      color: Colors.black54,
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                   if (risky)
-                                    const Text(
+                                    Text(
                                       'Indikasi, bukan bukti pasti kecurangan.',
                                       style: TextStyle(
                                         fontSize: 10,
-                                        color: Colors.red,
+                                        color: Theme.of(context).colorScheme.error,
                                       ),
                                     ),
                                 ],
@@ -756,7 +737,7 @@ class _HistoryTab extends StatelessWidget {
             final data = docs[index].data();
             return Card(
               elevation: 0,
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               child: ListTile(
                 title: Text(
                   data['studentName']?.toString() ?? 'Siswa',
@@ -813,7 +794,7 @@ class _ExamListTab extends StatelessWidget {
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         builder: (sheetContext) => StatefulBuilder(
           builder: (context, setPracticeState) => DraggableScrollableSheet(
             expand: false,
@@ -834,10 +815,10 @@ class _ExamListTab extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      const Text(
+                      Text(
                         'Mode latihan administrator. Pilihan hanya disimpan sementara di perangkat ini, bukan sebagai nilai peserta.',
                         style: TextStyle(
-                          color: Colors.black54,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 11,
                           height: 1.4,
                         ),
@@ -846,7 +827,7 @@ class _ExamListTab extends StatelessWidget {
                         const SizedBox(height: 8),
                         Text(
                           'Hasil latihan: ${questions.docs.where((doc) => practiceAnswers[doc.id] == keyMap[doc.id]?['correctOption']).length} dari ${questions.docs.length} benar',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: warnaUtama,
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
@@ -873,7 +854,7 @@ class _ExamListTab extends StatelessWidget {
                       final correct = key['correctOption']?.toString();
                       return Card(
                         elevation: 0,
-                        color: const Color(0xFFF5F8FC),
+                        color: Theme.of(context).colorScheme.surfaceContainerHigh,
                         child: Padding(
                           padding: const EdgeInsets.all(13),
                           child: Column(
@@ -896,11 +877,12 @@ class _ExamListTab extends StatelessWidget {
                               ...['A', 'B', 'C', 'D', 'E'].map((letter) {
                                 final chosen = selected == letter;
                                 final isCorrect = correct == letter;
+                                final colors = Theme.of(context).colorScheme;
                                 final color = checked && isCorrect
-                                    ? const Color(0xFFE7F4EA)
+                                    ? colors.primaryContainer
                                     : chosen
-                                    ? const Color(0xFFE4EFFB)
-                                    : Colors.white;
+                                    ? colors.surfaceContainerHigh
+                                    : colors.surface;
                                 return InkWell(
                                   onTap: checked
                                       ? null
@@ -921,8 +903,8 @@ class _ExamListTab extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(7),
                                       border: Border.all(
                                         color: chosen
-                                            ? warnaUtama
-                                            : const Color(0xFFE0E6ED),
+                                            ? colors.primary
+                                            : colors.outlineVariant,
                                       ),
                                     ),
                                     child: Row(
@@ -944,8 +926,8 @@ class _ExamListTab extends StatelessWidget {
                                               fontSize: 10,
                                               fontWeight: FontWeight.w700,
                                               color: isCorrect
-                                                  ? const Color(0xFF27834A)
-                                                  : warnaUtama,
+                                                  ? colors.onPrimaryContainer
+                                                  : colors.onSurface,
                                             ),
                                           ),
                                       ],
@@ -961,9 +943,9 @@ class _ExamListTab extends StatelessWidget {
                                 const SizedBox(height: 8),
                                 Text(
                                   'Pembahasan: ${key['explanation']}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: Colors.black54,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                                     height: 1.4,
                                   ),
                                 ),
@@ -1036,7 +1018,7 @@ class _ExamListTab extends StatelessWidget {
             final exam = doc.data();
             return Card(
               elevation: 0,
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               child: ListTile(
                 title: Text(
                   exam['title']?.toString() ?? 'Ujian',
@@ -1053,9 +1035,9 @@ class _ExamListTab extends StatelessWidget {
                 trailing: IconButton(
                   tooltip: 'Coba soal sendiri',
                   onPressed: () => _preview(context, doc.id, exam),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.visibility_outlined,
-                    color: warnaUtama,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ),
@@ -1101,10 +1083,10 @@ class _RemainingTimeState extends State<_RemainingTime> {
     final rest = seconds % 60;
     return Text(
       '$hours:${minutes.toString().padLeft(2, '0')}:${rest.toString().padLeft(2, '0')}',
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w700,
-        color: warnaUtama,
+        color: Theme.of(context).colorScheme.primary,
       ),
     );
   }
@@ -1121,7 +1103,7 @@ class _MetricCard extends StatelessWidget {
   final String subtitle;
   @override
   Widget build(BuildContext context) => Card(
-    color: const Color(0xFFEAF2FB),
+    color: Theme.of(context).colorScheme.surfaceContainerHigh,
     elevation: 0,
     child: Padding(
       padding: const EdgeInsets.all(14),
@@ -1131,15 +1113,18 @@ class _MetricCard extends StatelessWidget {
           Text(title, style: const TextStyle(fontSize: 11)),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 25,
               fontWeight: FontWeight.w800,
-              color: warnaUtama,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 10, color: Colors.black54),
+            style: TextStyle(
+              fontSize: 10,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -1157,7 +1142,7 @@ class _MessageState extends StatelessWidget {
       child: Text(
         message,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: Colors.black54, height: 1.5),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.5),
       ),
     ),
   );
