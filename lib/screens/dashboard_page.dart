@@ -16,12 +16,13 @@ import 'student_communication_page.dart';
 import 'submitted_page.dart';
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key, required this.profile, this.embedded = false, this.onOpenCommunications, this.onOpenProfile});
+  const DashboardPage({super.key, required this.profile, this.embedded = false, this.onOpenCommunications, this.onOpenProfile, this.showLegacyCommunications = false});
 
   final Map<String, dynamic> profile;
   final bool embedded;
   final ValueChanged<int>? onOpenCommunications;
   final VoidCallback? onOpenProfile;
+  final bool showLegacyCommunications;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -578,16 +579,18 @@ class _DashboardPageState extends State<DashboardPage> {
         style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
       ),
       actions: [
-        IconButton(
-          tooltip: 'Notifikasi',
-          onPressed: _showNoNotifications,
-          icon: const Icon(Icons.notifications_none_rounded, size: 26),
-        ),
-        IconButton(
-          tooltip: 'Ruang diskusi',
-          onPressed: _showDiscussionNotice,
-          icon: const Icon(Icons.forum_outlined, size: 25),
-        ),
+        if (widget.showLegacyCommunications) ...[
+          IconButton(
+            tooltip: 'Notifikasi',
+            onPressed: _showNoNotifications,
+            icon: const Icon(Icons.notifications_none_rounded, size: 26),
+          ),
+          IconButton(
+            tooltip: 'Ruang diskusi',
+            onPressed: _showDiscussionNotice,
+            icon: const Icon(Icons.forum_outlined, size: 25),
+          ),
+        ],
         PopupMenuButton<String>(
           tooltip: 'Menu akun',
           onSelected: (value) {
@@ -1033,32 +1036,39 @@ class _DashboardPageState extends State<DashboardPage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(19, 22, 18, 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Daftar Tes/Ujian',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: Theme.of(context).colorScheme.onSurface,
+          child: SizedBox(
+            width: (MediaQuery.sizeOf(context).width - 37).clamp(240, 1200).toDouble(),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Daftar Tes/Ujian',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                   ),
                 ),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _showExamFilter(classExams),
-                icon: const Icon(Icons.filter_list, size: 17),
-                label: const Text('Filter'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.onSurface,
-                  backgroundColor: Theme.of(context).colorScheme.surface,
-                  side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                const SizedBox(width: 10),
+                OutlinedButton.icon(
+                  onPressed: () => _showExamFilter(classExams),
+                  icon: const Icon(Icons.filter_list, size: 17),
+                  label: const Text('Filter'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.onSurface,
+                    backgroundColor: Theme.of(context).colorScheme.surface,
+                    side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         if (filteredExams.isEmpty)
@@ -1204,10 +1214,10 @@ class _DashboardPageState extends State<DashboardPage> {
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
                     _buildWelcome(jakartaNow),
-                    _buildTaskPanel(),
+                    if (widget.showLegacyCommunications) _buildTaskPanel(),
                     _buildPendingExamPanel(pendingExams),
-                    _buildAnnouncementPanel(),
-                    _buildDiscussionPanel(),
+                    if (widget.showLegacyCommunications) _buildAnnouncementPanel(),
+                    if (widget.showLegacyCommunications) _buildDiscussionPanel(),
                     _buildExamList(classExams),
                     _buildHistory(classExams),
                     const SizedBox(height: 25),

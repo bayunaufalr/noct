@@ -2,6 +2,7 @@
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/app_language_service.dart';
@@ -132,7 +133,14 @@ class TrainingRemindersPageState extends State<TrainingRemindersPage>
       await _loadReminders();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_text('Jadwal disimpan.', 'Schedule saved.'))),
+        SnackBar(
+          content: Text(kIsWeb
+              ? _text(
+                  'Jadwal disimpan di browser, tetapi notifikasi push terjadwal belum tersedia di Web.',
+                  'Schedule saved in this browser, but scheduled browser push is not enabled.',
+                )
+              : _text('Jadwal disimpan.', 'Schedule saved.')),
+        ),
       );
     } catch (error) {
       if (!mounted) return;
@@ -1552,7 +1560,9 @@ class _ReminderEditorState extends State<_ReminderEditor> {
     final String normalized = savedActivity.toLowerCase();
     _activity = normalized.contains('motor')
         ? 'Pemeriksaan motor'
-        : normalized.contains('interval')
+        : (normalized.contains('strength') || normalized.contains('kekuatan') || normalized.contains('otot'))
+            ? 'Latihan otot / kekuatan'
+            : normalized.contains('interval')
             ? 'Lari interval'
             : normalized.contains('sepeda') ||
                     normalized.contains('cycling') ||
@@ -1680,8 +1690,9 @@ class _ReminderEditorState extends State<_ReminderEditor> {
       _validationMessage = null;
     });
     try {
-      final bool allowed =
-          await ReminderService.requestNotificationPermission();
+      final bool allowed = kIsWeb
+          ? true
+          : await ReminderService.requestNotificationPermission();
       if (!mounted) return;
       if (!allowed) {
         setState(() {
@@ -1809,6 +1820,10 @@ class _ReminderEditorState extends State<_ReminderEditor> {
                   DropdownMenuItem(
                     value: 'Lari interval',
                     child: Text(_text(context, 'Lari interval', 'Interval run')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Latihan otot / kekuatan',
+                    child: Text(_text(context, 'Latihan otot / kekuatan', 'Strength training')),
                   ),
                   DropdownMenuItem(
                     value: 'Jalan',

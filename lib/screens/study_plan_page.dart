@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../features/reminders/reminder_service.dart';
 import '../services/noct_account_service.dart';
 
 class StudyPlanPage extends StatefulWidget {
@@ -25,6 +26,11 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
     final durationController = TextEditingController(text: (existing?.data()['durationMinutes'] ?? 45).toString());
     final oldDate = existing?.data()['scheduledAt'];
     DateTime selectedDate = oldDate is Timestamp ? oldDate.toDate() : DateTime.now().add(const Duration(days: 1));
+    TimeOfDay selectedTime = oldDate is Timestamp
+        ? TimeOfDay.fromDateTime(oldDate.toDate())
+        : const TimeOfDay(hour: 7, minute: 0);
+    bool reminderEnabled = existing?.data()['reminderEnabled'] != false;
+    bool? reminderScheduled;
     bool saving = false;
 
     final result = await showDialog<bool>(
@@ -62,6 +68,29 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
                       if (chosen != null) setDialogState(() => selectedDate = DateTime(chosen.year, chosen.month, chosen.day, selectedDate.hour, selectedDate.minute));
                     },
                   ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.schedule_rounded),
+                    title: const Text('Waktu pengingat'),
+                    subtitle: Text(selectedTime.format(dialogContext)),
+                    trailing: const Icon(Icons.access_time_rounded),
+                    onTap: () async {
+                      final chosen = await showTimePicker(
+                        context: dialogContext,
+                        initialTime: selectedTime,
+                      );
+                      if (chosen != null) {
+                        setDialogState(() => selectedTime = chosen);
+                      }
+                    },
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: reminderEnabled,
+                    onChanged: (value) => setDialogState(() => reminderEnabled = value),
+                    title: const Text('Aktifkan pengingat belajar'),
+                    subtitle: const Text('Notifikasi lokal di perangkat pada waktu yang dipilih.'),
+                  ),
                 ],
               ),
             ),
@@ -79,20 +108,46 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
                 }
                 setDialogState(() => saving = true);
                 try {
+                  final scheduledAt = DateTime(
+                    selectedDate.year,
+                    selectedDate.month,
+                    selectedDate.day,
+                    selectedTime.hour,
+                    selectedTime.minute,
+                  );
                   final data = <String, dynamic>{
                     'title': title,
                     'subject': subject,
                     'notes': notesController.text.trim(),
-                    'scheduledAt': Timestamp.fromDate(selectedDate),
+                    'scheduledAt': Timestamp.fromDate(scheduledAt),
                     'durationMinutes': duration,
+                    'reminderEnabled': reminderEnabled,
                     'completed': existing?.data()['completed'] == true,
                     'updatedAt': FieldValue.serverTimestamp(),
                   };
+                  late final String planId;
                   if (existing == null) {
                     data['createdAt'] = FieldValue.serverTimestamp();
-                    await _plans.add(data);
+                    final created = await _plans.add(data);
+                    planId = created.id;
                   } else {
                     await existing.reference.update(data);
+                    planId = existing.id;
+                  }
+                  try {
+                    if (reminderEnabled) {
+                      reminderScheduled = await ReminderService.schedulePlanReminder(
+                        kind: 'study',
+                        id: planId,
+                        title: 'Waktu belajar: $title',
+                        body: '$subject • $duration menit${notesController.text.trim().isEmpty ? '' : ' • ${notesController.text.trim()}'}',
+                        scheduledAt: scheduledAt,
+                      );
+                    } else {
+                      await ReminderService.cancelPlanReminder(kind: 'study', id: planId);
+                    }
+                  } catch (notificationError) {
+                    debugPrint('Pengingat belajar belum terjadwal: $notificationError');
                   }
                   if (dialogContext.mounted) Navigator.pop(dialogContext, true);
                 } catch (error) {
@@ -114,15 +169,43 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
     notesController.dispose();
     durationController.dispose();
     if (result == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Rencana belajar disimpan.')));
+      final message = reminderEnabled && reminderScheduled != true
+          ? 'Rencana tersimpan, tetapi pengingat belum dijadwalkan. Periksa izin notifikasi atau gunakan APK Android.'
+          : 'Rencana belajar disimpan.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
-  Future<void> _setCompleted(DocumentReference<Map<String, dynamic>> ref, bool done) async {
+  Future<void> _setCompleted(
+    QueryDocumentSnapshot<Map<String, dynamic>> document,
+    bool done,
+  ) async {
     try {
-      await ref.update({'completed': done, 'updatedAt': FieldValue.serverTimestamp()});
+      await document.reference.update({
+        'completed': done,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (done) {
+        await ReminderService.cancelPlanReminder(kind: 'study', id: document.id);
+      } else {
+        final data = document.data();
+        final scheduledAt = data['scheduledAt'];
+        if (data['reminderEnabled'] != false && scheduledAt is Timestamp) {
+          await ReminderService.schedulePlanReminder(
+            kind: 'study',
+            id: document.id,
+            title: 'Waktu belajar: ${data['title'] ?? 'Rencana belajar'}',
+            body: '${data['subject'] ?? ''} • ${data['durationMinutes'] ?? 45} menit${(data['notes']?.toString() ?? '').trim().isEmpty ? '' : ' • ${data['notes']}'}',
+            scheduledAt: scheduledAt.toDate(),
+          );
+        }
+      }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Status rencana gagal diperbarui: $error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Status rencana gagal diperbarui: $error')),
+        );
+      }
     }
   }
 
@@ -138,12 +221,15 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
         ],
       ),
     );
-    if (confirmed == true) await doc.reference.delete();
+    if (confirmed == true) {
+      await ReminderService.cancelPlanReminder(kind: 'study', id: doc.id);
+      await doc.reference.delete();
+    }
   }
 
   String _dateLabel(dynamic raw) {
     final date = raw is Timestamp ? raw.toDate() : DateTime.now();
-    return '${date.weekdayName}, ${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+    return '${date.weekdayName}, ${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year} • ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -196,7 +282,7 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                    Checkbox(value: completed, onChanged: (value) => _setCompleted(doc.reference, value == true)),
+                    Checkbox(value: completed, onChanged: (value) => _setCompleted(doc, value == true)),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(data['title']?.toString() ?? 'Rencana belajar', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, decoration: completed ? TextDecoration.lineThrough : null)),
@@ -207,7 +293,7 @@ class _StudyPlanPageState extends State<StudyPlanPage> {
                           Text(data['notes'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.25)),
                         ],
                         const SizedBox(height: 5),
-                        Text('${_dateLabel(data['scheduledAt'])} • ${data['durationMinutes'] ?? 45} menit', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 10.5)),
+                        Text('${_dateLabel(data['scheduledAt'])} • ${data['durationMinutes'] ?? 45} menit${data['reminderEnabled'] == false ? ' • tanpa pengingat' : ' • pengingat aktif'}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 10.5)),
                       ]),
                     ),
                     PopupMenuButton<String>(

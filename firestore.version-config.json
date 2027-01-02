@@ -1,6 +1,6 @@
 {
   "documentPath": "appConfig/noctVersion",
-  "latestVersion": "2.4.7",
-  "latestBuildNumber": 47,
-  "releaseNotes": "NOCT 2.4.7+47: perapian shell Belajar bergaya VoltStride, pemilih akun lebih aman, perbaikan tampilan program latihan, tema CBT netral adaptif, dan kompatibilitas alias profil lama."
+  "latestVersion": "2.4.13",
+  "latestBuildNumber": 53,
+  "releaseNotes": "NOCT 2.4.13+53: perbaikan import reminder service, deklarasi TrainingPlanDay, urutan import, dan pemeriksaan mounted pada alur riwayat serta rencana latihan."
 }

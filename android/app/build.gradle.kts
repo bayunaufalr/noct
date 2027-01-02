@@ -24,7 +24,6 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        // Dibutuhkan flutter_local_notifications untuk API Java modern.
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -67,7 +66,6 @@ android {
 }
 
 dependencies {
-    // Harus diaktifkan bersama isCoreLibraryDesugaringEnabled di compileOptions.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 

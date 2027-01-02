@@ -129,7 +129,7 @@ class TrainingReminder {
     final String normalizedActivity =
         savedActivity.toLowerCase().contains('strength') ||
                 savedActivity.toLowerCase().contains('kekuatan')
-            ? 'Lari'
+            ? 'Latihan otot / kekuatan'
             : savedActivity;
     return TrainingReminder(
       id: (json['id'] as num).toInt(),
@@ -815,6 +815,9 @@ class ReminderService {
       return _english ? 'cycling' : 'bersepeda';
     }
     if (value.contains('hiit')) return 'HIIT';
+    if (value.contains('strength') || value.contains('kekuatan') || value.contains('otot')) {
+      return _english ? 'strength training' : 'latihan otot / kekuatan';
+    }
     if (value.contains('jalan') || value.contains('walk')) {
       return _english ? 'walking' : 'berjalan';
     }
@@ -837,6 +840,160 @@ class ReminderService {
     return _english
         ? 'Time for $activity. Open NOCT to start your activity.'
         : 'Waktunya $activity. Buka NOCT untuk mulai merekam aktivitas.';
+  }
+
+  static int _stablePlanNotificationId(String kind, String id) {
+    var hash = 0;
+    for (final codeUnit in '$kind:$id'.codeUnits) {
+      hash = (hash * 31 + codeUnit) & 0x7fffffff;
+    }
+    return 52000 + (hash % 9000);
+  }
+
+  /// Menjadwalkan pengingat lokal untuk rencana belajar atau program lari.
+  /// Data isi pengingat tidak dikirim ke server notifikasi pihak ketiga.
+  static Future<bool> schedulePlanReminder({
+    required String kind,
+    required String id,
+    required String title,
+    required String body,
+    required DateTime scheduledAt,
+  }) async {
+    if (kIsWeb) return false;
+    final notificationsAllowed = await requestNotificationPermission();
+    if (!notificationsAllowed) return false;
+    final timezone.TZDateTime scheduled = timezone.TZDateTime.from(
+      scheduledAt,
+      timezone.local,
+    );
+    if (!scheduled.isAfter(timezone.TZDateTime.now(timezone.local))) {
+      return false;
+    }
+    final int notificationId = _stablePlanNotificationId(kind, id);
+    final String channelId = 'noct_${kind}_plan_reminders_v1';
+    final String channelName = kind == 'study'
+        ? (_english ? 'Study reminders' : 'Pengingat belajar')
+        : (_english ? 'Running plan reminders' : 'Pengingat program lari');
+    await _plugin.cancel(notificationId);
+    await _plugin.zonedSchedule(
+      notificationId,
+      title,
+      body,
+      scheduled,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          channelId,
+          channelName,
+          channelDescription: kind == 'study'
+              ? (_english
+                  ? 'Scheduled reminders for personal study plans.'
+                  : 'Pengingat jadwal rencana belajar pribadi.')
+              : (_english
+                  ? 'Scheduled reminders for personal running plans.'
+                  : 'Pengingat jadwal program lari pribadi.'),
+          importance: Importance.high,
+          priority: Priority.high,
+          playSound: true,
+          enableVibration: true,
+          autoCancel: true,
+        ),
+        iOS: const DarwinNotificationDetails(),
+      ),
+      payload: 'noct-plan:$kind:$id',
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+    return true;
+  }
+
+  static Future<void> cancelPlanReminder({
+    required String kind,
+    required String id,
+  }) async {
+    if (kIsWeb) return;
+    await initialize();
+    await _plugin.cancel(_stablePlanNotificationId(kind, id));
+  }
+
+  static const Map<String, int> _strengthWeekdayNumbers = <String, int>{
+    'Sen': DateTime.monday,
+    'Sel': DateTime.tuesday,
+    'Rab': DateTime.wednesday,
+    'Kam': DateTime.thursday,
+    'Jum': DateTime.friday,
+    'Sab': DateTime.saturday,
+    'Min': DateTime.sunday,
+  };
+
+  /// Mengatur pengingat mingguan program kekuatan pada hari dan jam pilihan.
+  /// Setiap hari memiliki notification ID stabil agar dapat diperbarui/dibatalkan.
+  static Future<bool> scheduleWeeklyWorkoutReminders({
+    required String id,
+    required List<String> weekdays,
+    required String title,
+    required String body,
+    required int hour,
+    required int minute,
+  }) async {
+    if (kIsWeb) return false;
+    final notificationsAllowed = await requestNotificationPermission();
+    if (!notificationsAllowed) return false;
+    await cancelWeeklyWorkoutReminders(id);
+    final selectedDays = weekdays
+        .map((day) => _strengthWeekdayNumbers[day])
+        .whereType<int>()
+        .toSet()
+        .toList()
+      ..sort();
+    if (selectedDays.isEmpty) return false;
+
+    final now = timezone.TZDateTime.now(timezone.local);
+    for (final weekday in selectedDays) {
+      var daysAhead = (weekday - now.weekday + 7) % 7;
+      var scheduled = timezone.TZDateTime(
+        timezone.local,
+        now.year,
+        now.month,
+        now.day + daysAhead,
+        hour.clamp(0, 23).toInt(),
+        minute.clamp(0, 59).toInt(),
+      );
+      if (!scheduled.isAfter(now)) {
+        scheduled = scheduled.add(const Duration(days: 7));
+      }
+      await _plugin.zonedSchedule(
+        _stablePlanNotificationId('strength-$weekday', id),
+        title,
+        body,
+        scheduled,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            'noct_strength_plan_reminders_v1',
+            _english ? 'Strength plan reminders' : 'Pengingat latihan kekuatan',
+            channelDescription: _english
+                ? 'Weekly reminders for saved strength-training plans.'
+                : 'Pengingat mingguan untuk program latihan kekuatan tersimpan.',
+            importance: Importance.high,
+            priority: Priority.high,
+            playSound: true,
+            enableVibration: true,
+            autoCancel: true,
+          ),
+          iOS: const DarwinNotificationDetails(),
+        ),
+        payload: 'noct-plan:strength:$id:$weekday',
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+      );
+    }
+    return true;
+  }
+
+  static Future<void> cancelWeeklyWorkoutReminders(String id) async {
+    if (kIsWeb) return;
+    await initialize();
+    for (final weekday in _strengthWeekdayNumbers.values) {
+      await _plugin.cancel(_stablePlanNotificationId('strength-$weekday', id));
+    }
   }
 
   static Future<bool> scheduleTrainingPlanSessionReminder({

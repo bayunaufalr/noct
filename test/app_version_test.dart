@@ -6,8 +6,8 @@ void main() {
     test('menerima versi dan build NOCT yang sama persis', () {
       expect(
         AppVersion.matchesRemote(
-          latestVersion: '2.4.7',
-          latestBuildNumber: 47,
+          latestVersion: '2.4.13',
+          latestBuildNumber: 53,
         ),
         isTrue,
       );
@@ -36,8 +36,8 @@ void main() {
     test('menolak build number yang lebih tinggi walaupun versi sama', () {
       expect(
         AppVersion.matchesRemote(
-          latestVersion: '2.4.7',
-          latestBuildNumber: 48,
+          latestVersion: '2.4.13',
+          latestBuildNumber: 54,
         ),
         isFalse,
       );
@@ -47,7 +47,7 @@ void main() {
       expect(
         AppVersion.matchesRemote(
           latestVersion: '2.4.6',
-          latestBuildNumber: 47,
+          latestBuildNumber: 53,
         ),
         isFalse,
       );

@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 import '../features/account/account_page.dart';
 import '../features/home/home_dashboard_page.dart';
 import '../features/more/more_page.dart';
+import '../features/reminders/training_reminders_page.dart';
 import '../features/route_planner/route_planner_page.dart';
 import '../features/running/activity_setup_page.dart';
 import '../features/running/models/run_session.dart';
+import '../features/running/run_programs_goals_page.dart';
 import '../features/running/running_page.dart';
 import '../features/running/services/training_plan_repository.dart';
 import '../features/running/services/training_plan_service.dart';
@@ -78,6 +80,9 @@ class _RootShellState extends State<RootShell> {
   bool _runningSessionActive = false;
   bool _exitDialogOpen = false;
   int _runPageGeneration = 0;
+  int _strengthPageGeneration = 0;
+  int _strengthInitialTab = 1;
+  bool _strengthQuickStart = false;
 
   final GlobalKey<HomeDashboardPageState> _homeKey =
       GlobalKey<HomeDashboardPageState>();
@@ -106,14 +111,21 @@ class _RootShellState extends State<RootShell> {
         ),
         MorePage(
           onOpenTimer: () => _selectTab(6),
-          onOpenStrength: () => _selectTab(5),
+          onOpenStrength: () => _openStrengthFlow(quickStart: false),
+          onOpenRunningPrograms: () => _selectTab(7),
+          onOpenReminders: () => _selectTab(8),
         ),
         AccountPage(key: _accountKey),
         StrengthTrainingPage(
+          key: ValueKey<String>('strength-$_strengthPageGeneration'),
           profile: widget.profile,
           onBack: () => _selectTab(0),
+          initialTabIndex: _strengthInitialTab,
+          quickStart: _strengthQuickStart,
         ),
         TimerPage(onBack: () => _selectTab(0)),
+        RunProgramsGoalsPage(profile: widget.profile, onStart: _startActivity),
+        const TrainingRemindersPage(),
       ];
 
   Future<void> _openRecordOptions() async {
@@ -127,22 +139,29 @@ class _RootShellState extends State<RootShell> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(8, 4, 8, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Pilih jenis aktivitas', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                ),
+              ),
               ListTile(
                 leading: const Icon(Icons.gps_fixed_rounded),
-                title: const Text('Rekam aktivitas'),
-                subtitle: const Text('Lari, jalan, sepeda, indoor, dan interval'),
+                title: const Text('Lari, jalan, sepeda, dan interval'),
+                subtitle: const Text('Rekam dengan GPS, timer, dan sensor yang tersedia'),
                 onTap: () => Navigator.pop(sheetContext, 'activity'),
               ),
               ListTile(
                 leading: const Icon(Icons.fitness_center_rounded),
-                title: const Text('Latihan kekuatan'),
-                subtitle: const Text('Mulai program otot dan catat setiap set'),
+                title: const Text('Latihan otot / kekuatan'),
+                subtitle: const Text('Pilih program tersimpan atau pilih gerakan untuk sesi bebas'),
                 onTap: () => Navigator.pop(sheetContext, 'strength'),
               ),
               ListTile(
                 leading: const Icon(Icons.timer_outlined),
                 title: const Text('Timer latihan'),
-                subtitle: const Text('Timer ronde, interval, dan istirahat'),
+                subtitle: const Text('Stopwatch, interval, dan waktu istirahat'),
                 onTap: () => Navigator.pop(sheetContext, 'timer'),
               ),
             ],
@@ -156,7 +175,7 @@ class _RootShellState extends State<RootShell> {
         _selectTab(2);
         break;
       case 'strength':
-        _selectTab(5);
+        await _openStrengthFlow(quickStart: false);
         break;
       case 'timer':
         _selectTab(6);
@@ -164,8 +183,43 @@ class _RootShellState extends State<RootShell> {
     }
   }
 
+  Future<void> _openStrengthFlow({required bool quickStart}) async {
+    final choice = quickStart ? 'quick' : await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.bookmark_outline_rounded),
+              title: const Text('Pilih program yang sudah dibuat'),
+              subtitle: const Text('Buka program tersimpan, lalu mulai sesi.'),
+              onTap: () => Navigator.pop(sheetContext, 'program'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.playlist_add_rounded),
+              title: const Text('Pilih gerakan untuk sesi ini'),
+              subtitle: const Text('Buat sesi langsung tanpa menyimpan program.'),
+              onTap: () => Navigator.pop(sheetContext, 'quick'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    setState(() {
+      _strengthQuickStart = choice == 'quick';
+      _strengthInitialTab = 1;
+      _strengthPageGeneration++;
+      _previousTab = _index;
+      _index = 5;
+    });
+  }
+
   void _selectTab(int value) {
-    if (value < 0 || value > 6 || value == _index) return;
+    if (value < 0 || value > 8 || value == _index) return;
     _previousTab = _index;
     _showTab(value);
   }
@@ -189,6 +243,8 @@ class _RootShellState extends State<RootShell> {
         break;
       case 5:
       case 6:
+      case 7:
+      case 8:
         break;
     }
   }
@@ -460,6 +516,8 @@ class _RootShellState extends State<RootShell> {
                   trainingPlanDayId: config.trainingPlanDayId,
                   plannedRoute: _plannedRoute,
                   paceNotificationsEnabled: config.paceNotificationsEnabled,
+                  heartRateLimitEnabled: config.heartRateLimitEnabled,
+                  heartRateLimitBpm: config.heartRateLimitBpm,
                   autoStart: true,
                   onExit: _exitRunningPage,
                   onRequestAiPlan: _openAiPlanRequestFromRun,
@@ -500,6 +558,16 @@ class _RootShellState extends State<RootShell> {
                   label: 'Timer latihan',
                   icon: Icons.timer_outlined,
                   onPressed: () => _selectTab(6),
+                ),
+                NoctNavigationAction(
+                  label: 'Program lari & target',
+                  icon: Icons.flag_outlined,
+                  onPressed: () => _selectTab(7),
+                ),
+                NoctNavigationAction(
+                  label: 'Pengingat latihan',
+                  icon: Icons.notifications_active_outlined,
+                  onPressed: () => _selectTab(8),
                 ),
                 NoctNavigationAction(
                   label: 'Lainnya',

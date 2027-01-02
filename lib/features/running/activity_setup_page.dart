@@ -22,6 +22,8 @@ class ActivityStartConfig {
   final double? targetDistanceKm;
   final double? targetPaceSecondsPerKm;
   final bool paceNotificationsEnabled;
+  final bool heartRateLimitEnabled;
+  final int? heartRateLimitBpm;
   final String? activityDetails;
   final int? targetDurationMinutes;
   final String? plannedWorkoutTitle;
@@ -36,6 +38,8 @@ class ActivityStartConfig {
     this.targetDistanceKm,
     this.targetPaceSecondsPerKm,
     this.paceNotificationsEnabled = true,
+    this.heartRateLimitEnabled = false,
+    this.heartRateLimitBpm,
     this.activityDetails,
     this.targetDurationMinutes,
     this.plannedWorkoutTitle,
@@ -82,6 +86,8 @@ class ActivitySetupPageState extends State<ActivitySetupPage> {
   bool _paceNotificationsEnabled = true;
   bool _searchingHeartRate = false;
   String? _heartRateDeviceName;
+  bool _heartRateLimitEnabled = false;
+  final TextEditingController _heartRateLimitBpm = TextEditingController();
   bool _showTrainingPlanner = false;
   bool _showSavedPlan = false;
   bool _exportingAiRequest = false;
@@ -106,6 +112,7 @@ class ActivitySetupPageState extends State<ActivitySetupPage> {
   void initState() {
     super.initState();
     _heartRateDeviceName = HeartRateService.instance.connectedDeviceName.value;
+    HeartRateService.instance.connectedDeviceName.addListener(_onHeartRateDeviceChanged);
     Future<void>.microtask(_loadSavedPlan);
   }
 
@@ -119,6 +126,8 @@ class ActivitySetupPageState extends State<ActivitySetupPage> {
     _targetDistanceKm.dispose();
     _targetPace.dispose();
     _hiitDetails.dispose();
+    _heartRateLimitBpm.dispose();
+    HeartRateService.instance.connectedDeviceName.removeListener(_onHeartRateDeviceChanged);
     _planDistance.dispose();
     _planPace.dispose();
     _planFinishMinutes.dispose();
@@ -126,6 +135,15 @@ class ActivitySetupPageState extends State<ActivitySetupPage> {
     _planSessionMinutes.dispose();
     _planAdditionalNeeds.dispose();
     super.dispose();
+  }
+
+  void _onHeartRateDeviceChanged() {
+    if (!mounted) return;
+    final connectedName = HeartRateService.instance.connectedDeviceName.value;
+    setState(() {
+      _heartRateDeviceName = connectedName;
+      if (connectedName == null) _heartRateLimitEnabled = false;
+    });
   }
 
   Future<void> loadLocation() async {
@@ -496,6 +514,23 @@ class ActivitySetupPageState extends State<ActivitySetupPage> {
       return;
     }
     setState(() => _showSavedPlan = false);
+    int? heartRateLimitBpm;
+    if (_heartRateLimitEnabled) {
+      if (!HeartRateService.instance.isConnected) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_text('Pembatas HR hanya tersedia saat sensor Bluetooth tersambung.', 'The HR limiter is available only while a Bluetooth sensor is connected.'))),
+        );
+        return;
+      }
+      heartRateLimitBpm = int.tryParse(_heartRateLimitBpm.text.trim());
+      if (heartRateLimitBpm == null || heartRateLimitBpm < 60 || heartRateLimitBpm > 220) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_text('Masukkan batas personal antara 60–220 BPM.', 'Enter a personal limit between 60–220 BPM.'))),
+        );
+        return;
+      }
+    }
+
     widget.onStart(ActivityStartConfig(
       activityType: day.activityType,
       environment: day.activityType == RunActivityType.hiit
@@ -505,6 +540,8 @@ class ActivitySetupPageState extends State<ActivitySetupPage> {
       targetDistanceKm: day.targetDistanceKm,
       targetPaceSecondsPerKm: day.targetPaceSecondsPerKm?.toDouble(),
       paceNotificationsEnabled: false,
+      heartRateLimitEnabled: _heartRateLimitEnabled,
+      heartRateLimitBpm: heartRateLimitBpm,
       activityDetails: day.description,
       targetDurationMinutes: day.durationMinutes,
       plannedWorkoutTitle: day.title,
@@ -1308,6 +1345,41 @@ class ActivitySetupPageState extends State<ActivitySetupPage> {
               ),
               style: TextStyle(color: teksSekunder, fontSize: 12, height: 1.35),
             ),
+            const SizedBox(height: 8),
+            ValueListenableBuilder<String?>(
+              valueListenable: HeartRateService.instance.connectedDeviceName,
+              builder: (context, deviceName, _) {
+                final connected = deviceName != null && HeartRateService.instance.isConnected;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      value: connected && _heartRateLimitEnabled,
+                      onChanged: connected
+                          ? (value) => setState(() => _heartRateLimitEnabled = value)
+                          : null,
+                      title: const Text('Peringatan batas detak jantung'),
+                      subtitle: Text(connected
+                          ? 'Alarm akan memberi peringatan saat BPM mencapai batas yang Anda atur. Alarm tidak mengubah kecepatan secara otomatis.'
+                          : 'Sambungkan sensor HR Bluetooth untuk mengaktifkan peringatan.'),
+                    ),
+                    if (connected && _heartRateLimitEnabled) ...[
+                      TextField(
+                        controller: _heartRateLimitBpm,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        decoration: const InputDecoration(
+                          labelText: 'Batas personal (BPM)',
+                          hintText: 'Masukkan batas yang sudah Anda ketahui',
+                          helperText: 'Alarm ini tidak mengatur kecepatan dan bukan alat medis. Jangan menebak batas dari usia; gunakan arahan tenaga kesehatan atau pelatih yang memahami kondisi Anda.',
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
             if (_mode == _ActivityMode.hiit) ...<Widget>[
               const SizedBox(height: 14),
               TextField(
@@ -1766,6 +1838,23 @@ class ActivitySetupPageState extends State<ActivitySetupPage> {
         );
       }
     }
+    int? heartRateLimitBpm;
+    if (_heartRateLimitEnabled) {
+      if (!HeartRateService.instance.isConnected) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_text('Pembatas HR hanya tersedia saat sensor Bluetooth tersambung.', 'The HR limiter is available only while a Bluetooth sensor is connected.'))),
+        );
+        return;
+      }
+      heartRateLimitBpm = int.tryParse(_heartRateLimitBpm.text.trim());
+      if (heartRateLimitBpm == null || heartRateLimitBpm < 60 || heartRateLimitBpm > 220) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_text('Masukkan batas personal antara 60–220 BPM.', 'Enter a personal limit between 60–220 BPM.'))),
+        );
+        return;
+      }
+    }
+
     widget.onStart(ActivityStartConfig(
       activityType: _mode == _ActivityMode.walk
           ? RunActivityType.walk
@@ -1781,6 +1870,8 @@ class ActivitySetupPageState extends State<ActivitySetupPage> {
       paceNotificationsEnabled: _mode == _ActivityMode.run || _mode == _ActivityMode.interval
           ? _paceNotificationsEnabled
           : false,
+      heartRateLimitEnabled: _heartRateLimitEnabled,
+      heartRateLimitBpm: heartRateLimitBpm,
       activityDetails: _mode == _ActivityMode.hiit ? _hiitDetails.text.trim() : null,
       trainingPlanId: _savedPlan?.id,
     ));

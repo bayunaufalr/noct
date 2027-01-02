@@ -15,6 +15,7 @@ class RunningNotificationService {
   static const int _notificationId = 42601;
   static const int _pacerNotificationId = 42602;
   static const int _intervalTimerNotificationId = 42603;
+  static const int _heartRateLimitNotificationId = 42604;
   static final Set<int> _intervalNotificationIds = <int>{};
   static bool _initialized = false;
   static bool _legacyPacerNotificationsCleared = false;
@@ -189,6 +190,33 @@ class RunningNotificationService {
     );
   }
 
+
+  static Future<void> showHeartRateLimitWarning({
+    required int bpm,
+    required int limit,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    await _ensureInitialized();
+    const android = AndroidNotificationDetails(
+      'noct_heart_rate_limit_v1',
+      'Pembatas detak jantung',
+      channelDescription: 'Peringatan ketika detak jantung mencapai batas personal yang dipilih pengguna.',
+      importance: Importance.max,
+      priority: Priority.high,
+      category: AndroidNotificationCategory.status,
+      autoCancel: true,
+      onlyAlertOnce: true,
+      playSound: true,
+      enableVibration: true,
+    );
+    await _plugin.show(
+      _heartRateLimitNotificationId,
+      'NOCT • Batas detak jantung',
+      'Terbaca $bpm bpm (batas $limit bpm). Kurangi intensitas atau hentikan sesi jika perlu; perhatikan kondisi tubuh.',
+      const NotificationDetails(android: android),
+    );
+  }
+
   /// Notifikasi eksplisit saat latihan interval berpindah fase.
   static Future<void> showIntervalTransition({
     required String stage,
@@ -289,6 +317,7 @@ class RunningNotificationService {
   static Future<void> stopIntervalTimer() async {
     if (!_initialized) return;
     await _plugin.cancel(_intervalTimerNotificationId);
+    await _plugin.cancel(_heartRateLimitNotificationId);
   }
 
   static Future<void> stop() async {

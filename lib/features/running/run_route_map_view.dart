@@ -412,15 +412,34 @@ class _RunRouteMapViewState extends State<RunRouteMapView> {
                   children: <Widget>[
                     TileLayer(
                       urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.example.voltstride',
+                      userAgentPackageName: 'com.bayunaufalr.noct',
                       maxNativeZoom: 19,
                     ),
                     if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
                     MarkerLayer(markers: markers),
-                    ExpandableAttributionLayer(
-                      expandedBuilder: (BuildContext context) => const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Text('© OpenStreetMap contributors'),
+                    Align(
+                      alignment: Alignment.bottomRight,
+                      child: IgnorePointer(
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                              child: Text(
+                                '© OpenStreetMap contributors',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  color: Theme.of(context).colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ],

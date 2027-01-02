@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../services/noct_account_service.dart';
 import '../../theme/volt_theme.dart';
 import '../reminders/reminder_service.dart';
 import 'models/run_session.dart';
@@ -148,6 +150,7 @@ class RunHistoryPageState extends State<RunHistoryPage> {
       );
       if (selected == null || !mounted) return;
       final Uint8List bytes = await selected.readAsBytes();
+      if (!mounted) return;
       final String contents = utf8.decode(bytes, allowMalformed: true);
       final List<RunSession> imported =
           StravaFileExportService.parseTcxSessions(contents);
@@ -378,24 +381,143 @@ class RunHistoryPageState extends State<RunHistoryPage> {
         final List<RunSession> sessions =
             snapshot.data ?? const <RunSession>[];
         if (sessions.isEmpty) {
-          return _messageState(
-            icon: Icons.directions_run,
-            title: 'Belum ada riwayat',
-            message:
-                'Selesaikan satu aktivitas. Hasilnya akan disimpan ke akun dan salinan perangkat ini.',
+          return RefreshIndicator(
+            onRefresh: reload,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 22, 16, 8),
+                    child: _messageState(
+                      icon: Icons.directions_run,
+                      title: 'Belum ada riwayat lari',
+                      message: 'Aktivitas GPS yang selesai akan muncul di sini.',
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(child: _strengthHistorySection()),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+              ],
+            ),
           );
         }
 
         return RefreshIndicator(
           onRefresh: reload,
-          child: ListView.separated(
+          child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            itemCount: sessions.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (BuildContext context, int index) {
-              return _sessionCard(sessions[index]);
-            },
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                sliver: SliverList.separated(
+                  itemCount: sessions.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (BuildContext context, int index) =>
+                      _sessionCard(sessions[index]),
+                ),
+              ),
+              SliverToBoxAdapter(child: _strengthHistorySection()),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _strengthHistorySection() {
+    final uid = NoctAccountService.auth.currentUser?.uid ?? '';
+    if (uid.isEmpty) return const SizedBox.shrink();
+    final sessions = NoctAccountService.db
+        .collection('users')
+        .doc(uid)
+        .collection('workoutSessions')
+        .orderBy('startedAt', descending: true)
+        .limit(30);
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: sessions.snapshots(),
+      builder: (context, snapshot) {
+        final colors = Theme.of(context).colorScheme;
+        if (snapshot.hasError) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Text(
+              'Riwayat latihan kekuatan belum dapat dimuat. Periksa koneksi dan izin akun.',
+              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final docs = snapshot.data!.docs;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.fitness_center_rounded, color: colors.onSurface),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text('Latihan kekuatan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                  ),
+                  Text('${docs.length} sesi', style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (docs.isEmpty)
+                Card(
+                  elevation: 0,
+                  color: colors.surface,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Text('Sesi latihan kekuatan yang selesai akan muncul di sini.', style: TextStyle(color: colors.onSurfaceVariant)),
+                  ),
+                )
+              else
+                ...docs.map((doc) {
+                  final data = doc.data();
+                  final exercises = data['exercises'] is List ? data['exercises'] as List : const [];
+                  final completed = data['completedIndexes'] is List ? (data['completedIndexes'] as List).length : 0;
+                  final rawDate = data['endedAt'] ?? data['startedAt'];
+                  final DateTime? date = rawDate is Timestamp ? rawDate.toDate() : rawDate is String ? DateTime.tryParse(rawDate) : null;
+                  final dateLabel = date == null ? 'Waktu belum tersedia' : '${_twoDigits(date.toLocal().day)}/${_twoDigits(date.toLocal().month)}/${date.toLocal().year} ${_twoDigits(date.toLocal().hour)}:${_twoDigits(date.toLocal().minute)}';
+                  return Card(
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    color: colors.surface,
+                    shape: RoundedRectangleBorder(side: BorderSide(color: colors.outlineVariant), borderRadius: BorderRadius.circular(12)),
+                    child: ListTile(
+                      leading: CircleAvatar(backgroundColor: colors.surfaceContainerHighest, child: Icon(Icons.fitness_center_rounded, color: colors.onSurface)),
+                      title: Text(data['planName']?.toString() ?? 'Latihan kekuatan', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: Text('$dateLabel • $completed/${exercises.length} gerakan selesai', maxLines: 2, overflow: TextOverflow.ellipsis),
+                      trailing: Text(data['status'] == 'completed' ? 'Selesai' : 'Belum selesai', style: TextStyle(fontSize: 10, color: colors.onSurfaceVariant, fontWeight: FontWeight.w700)),
+                      onTap: () {
+                        final names = exercises.whereType<Map>().map((exercise) {
+                          final map = Map<String, dynamic>.from(exercise);
+                          final sets = map['sets'] ?? 0;
+                          final detail = map['mode'] == 'time' ? '$sets set × ${map['durationSeconds'] ?? 0} detik' : '$sets set × ${map['reps'] ?? 0} repetisi';
+                          return '${map['name'] ?? 'Gerakan'} — $detail';
+                        }).join('\n');
+                        showDialog<void>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: Text(data['planName']?.toString() ?? 'Latihan kekuatan'),
+                            content: SingleChildScrollView(child: Text(names.isEmpty ? 'Detail gerakan tidak tersedia.' : names)),
+                            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('TUTUP'))],
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                }),
+            ],
           ),
         );
       },

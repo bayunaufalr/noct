@@ -468,6 +468,17 @@ service cloud.firestore {
         allow read, write: if ownsUserPath(userId);
       }
 
+      match /runningPlans/{planId} {
+        allow read, write: if ownsUserPath(userId);
+      }
+
+      match /runningGoals/{goalId} {
+        allow read, write: if ownsUserPath(userId);
+      }
+
+      match /strengthGoals/{goalId} {
+        allow read, write: if ownsUserPath(userId);
+      }
 
       // Rencana belajar bersifat privat per akun, terpisah dari konten/tugas sekolah.
       match /studyPlans/{planId} {
@@ -475,7 +486,7 @@ service cloud.firestore {
         allow create: if ownsUserPath(userId)
           && request.resource.data.keys().hasOnly([
             'title', 'subject', 'notes', 'scheduledAt', 'durationMinutes',
-            'completed', 'createdAt', 'updatedAt'
+            'completed', 'createdAt', 'updatedAt', 'reminderEnabled'
           ])
           && request.resource.data.title is string
           && request.resource.data.title.size() > 0
@@ -490,12 +501,13 @@ service cloud.firestore {
           && request.resource.data.durationMinutes >= 5
           && request.resource.data.durationMinutes <= 720
           && request.resource.data.completed == false
+          && (!('reminderEnabled' in request.resource.data) || request.resource.data.reminderEnabled is bool)
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time;
         allow update: if ownsUserPath(userId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'title', 'subject', 'notes', 'scheduledAt', 'durationMinutes',
-            'completed', 'updatedAt'
+            'completed', 'updatedAt', 'reminderEnabled'
           ])
           && request.resource.data.title is string
           && request.resource.data.title.size() > 0
@@ -510,6 +522,7 @@ service cloud.firestore {
           && request.resource.data.durationMinutes >= 5
           && request.resource.data.durationMinutes <= 720
           && request.resource.data.completed is bool
+          && (!('reminderEnabled' in request.resource.data) || request.resource.data.reminderEnabled is bool)
           && request.resource.data.updatedAt == request.time;
         allow delete: if ownsUserPath(userId);
       }

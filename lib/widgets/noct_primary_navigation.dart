@@ -22,6 +22,7 @@ class NoctPrimaryNavigation extends StatefulWidget {
     required this.onRecord,
     required this.onMe,
     this.actions = const [],
+    this.showRecord = true,
   });
 
   final int selectedIndex;
@@ -29,6 +30,7 @@ class NoctPrimaryNavigation extends StatefulWidget {
   final VoidCallback onRecord;
   final VoidCallback onMe;
   final List<NoctNavigationAction> actions;
+  final bool showRecord;
 
   @override
   State<NoctPrimaryNavigation> createState() => _NoctPrimaryNavigationState();
@@ -140,16 +142,17 @@ class _NoctPrimaryNavigationState extends State<NoctPrimaryNavigation> {
                         onTap: widget.onHome,
                       ),
                     ),
-                    Expanded(
-                      child: _PrimaryNavItem(
-                        label: 'Rekam',
-                        icon: Icons.add_rounded,
-                        selectedIcon: Icons.add_rounded,
-                        selected: widget.selectedIndex == 1,
-                        prominent: true,
-                        onTap: widget.onRecord,
+                    if (widget.showRecord)
+                      Expanded(
+                        child: _PrimaryNavItem(
+                          label: 'Rekam',
+                          icon: Icons.add_rounded,
+                          selectedIcon: Icons.add_rounded,
+                          selected: widget.selectedIndex == 1,
+                          prominent: true,
+                          onTap: widget.onRecord,
+                        ),
                       ),
-                    ),
                     Expanded(
                       child: _PrimaryNavItem(
                         label: 'Saya',

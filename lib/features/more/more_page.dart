@@ -7,10 +7,14 @@ class MorePage extends StatelessWidget {
     super.key,
     required this.onOpenTimer,
     required this.onOpenStrength,
+    required this.onOpenRunningPrograms,
+    required this.onOpenReminders,
   });
 
   final VoidCallback onOpenTimer;
   final VoidCallback onOpenStrength;
+  final VoidCallback onOpenRunningPrograms;
+  final VoidCallback onOpenReminders;
 
   String _text(BuildContext context, String indonesia, String english) =>
       AppLanguageService.text(context, indonesia, english);
@@ -32,10 +36,24 @@ class MorePage extends StatelessWidget {
           ),
           _menuItem(
             context,
+            icon: Icons.flag_outlined,
+            title: _text(context, 'Program lari & target', 'Running programs & goals'),
+            subtitle: _text(context, 'Atur interval, target 12 menit, dan progres.', 'Build intervals, 12-minute goals and progress.'),
+            onTap: onOpenRunningPrograms,
+          ),
+          _menuItem(
+            context,
             icon: Icons.fitness_center_outlined,
             title: _text(context, 'Latihan kekuatan', 'Strength training'),
             subtitle: _text(context, 'Buat program, preset, set, dan repetisi sendiri.', 'Create your own plans, presets, sets and reps.'),
             onTap: onOpenStrength,
+          ),
+          _menuItem(
+            context,
+            icon: Icons.notifications_active_outlined,
+            title: _text(context, 'Pengingat & rencanakan latihan', 'Reminders & training plans'),
+            subtitle: _text(context, 'Atur jadwal, hari, jam, durasi, dan catat latihan yang selesai.', 'Set days, times and durations, then track completed sessions.'),
+            onTap: onOpenReminders,
           ),
         ],
       ),

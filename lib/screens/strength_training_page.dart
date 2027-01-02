@@ -4,19 +4,50 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
+import '../features/reminders/reminder_service.dart';
 import '../services/backend_service.dart';
 
 class StrengthTrainingPage extends StatefulWidget {
-  const StrengthTrainingPage({super.key, required this.profile, this.onBack});
+  const StrengthTrainingPage({super.key, required this.profile, this.onBack, this.initialTabIndex = 0, this.quickStart = false});
 
   final Map<String, dynamic> profile;
   final VoidCallback? onBack;
+  final int initialTabIndex;
+  final bool quickStart;
 
   @override
   State<StrengthTrainingPage> createState() => _StrengthTrainingPageState();
 }
 
 class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.quickStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startQuickWorkout();
+      });
+    }
+  }
+
+  Future<void> _startQuickWorkout() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const _CreateWorkoutPlanDialog(quickMode: true),
+    );
+    if (result == null || !mounted) {
+      if (mounted) widget.onBack?.call();
+      return;
+    }
+    final exercises = _normalizeExercises(result['exercises']);
+    if (exercises.isEmpty) {
+      _showError('Tambahkan minimal satu gerakan.');
+      return;
+    }
+    await _startWorkout(null, result, exercises);
+  }
 
   String get _uid => widget.profile['user_id']?.toString() ?? '';
 
@@ -37,13 +68,14 @@ class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
     );
     if (result == null) return;
     try {
-      await _plans.add({
+      final document = await _plans.add({
         ...result,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
         'createdBy': _uid,
         'status': 'active',
       });
+      await _syncPlanReminder(document.id, result);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Program latihan berhasil disimpan.')),
@@ -67,6 +99,7 @@ class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
         ...result,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      await _syncPlanReminder(document.id, result);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Program latihan diperbarui.')),
@@ -93,9 +126,40 @@ class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
     );
     if (confirmed != true) return;
     try {
+      await ReminderService.cancelWeeklyWorkoutReminders(document.id);
       await document.reference.delete();
     } catch (error) {
       _showError('Program gagal dihapus: $error');
+    }
+  }
+
+  Future<void> _syncPlanReminder(String planId, Map<String, dynamic> data) async {
+    try {
+      if (data['reminderEnabled'] == true) {
+        final weekdays = List<String>.from(data['scheduledDays'] ?? const <String>[]);
+        final scheduled = await ReminderService.scheduleWeeklyWorkoutReminders(
+          id: planId,
+          weekdays: weekdays,
+          title: 'Jadwal latihan: ${data['name'] ?? 'Latihan kekuatan'}',
+          body: 'Program latihan kekuatan Anda terjadwal hari ini. Buka NOCT untuk melihat gerakan, set, dan repetisi.',
+          hour: (data['reminderHour'] as num?)?.toInt() ?? 7,
+          minute: (data['reminderMinute'] as num?)?.toInt() ?? 0,
+        );
+        if (!scheduled && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Program tersimpan, tetapi izin notifikasi belum aktif atau platform ini tidak mendukung pengingat lokal.')),
+          );
+        }
+      } else {
+        await ReminderService.cancelWeeklyWorkoutReminders(planId);
+      }
+    } catch (error) {
+      debugPrint('Pengingat latihan kekuatan tidak dapat dijadwalkan: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Program tersimpan, tetapi pengingat perangkat belum berhasil dijadwalkan.')),
+        );
+      }
     }
   }
 
@@ -128,7 +192,7 @@ class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
   int _estimateMinutes(List<Map<String, dynamic>> exercises) {
     var totalSeconds = 0;
     for (final exercise in exercises) {
-      final sets = (exercise['sets'] as num?)?.toInt() ?? 3;
+      final sets = (exercise['sets'] as num?)?.toInt() ?? 2;
       final rest = (exercise['restSeconds'] as num?)?.toInt() ?? 60;
       final workPerSet = exercise['mode'] == 'time'
           ? (exercise['durationSeconds'] as num?)?.toInt() ?? 30
@@ -232,13 +296,14 @@ class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
   }
 
   Future<void> _startWorkout(
-    String planId,
+    String? planId,
     Map<String, dynamic> plan,
     List<Map<String, dynamic>> exercises,
   ) async {
     try {
       final session = await _sessions.add({
-        'planId': planId,
+        if (planId != null) 'planId': planId,
+        'source': planId == null ? 'quick_session' : 'saved_program',
         'planName': plan['name']?.toString() ?? 'Latihan',
         'exercises': exercises,
         'completedIndexes': <int>[],
@@ -273,6 +338,7 @@ class _StrengthTrainingPageState extends State<StrengthTrainingPage> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
+      initialIndex: widget.initialTabIndex.clamp(0, 1),
       length: 2,
       child: Builder(
         builder: (pageContext) {
@@ -471,11 +537,22 @@ class _WorkoutPlansTab extends StatelessWidget {
   final Future<void> Function(QueryDocumentSnapshot<Map<String, dynamic>>) onEditPlan;
   final Future<void> Function(QueryDocumentSnapshot<Map<String, dynamic>>) onDeletePlan;
 
+  String _goalLabel(String? value) {
+    switch (value) {
+      case 'Mengembangkan massa otot':
+        return 'Kekuatan dan fungsi otot';
+      case 'Daya tahan dan kebugaran':
+        return 'Daya tahan otot dan kebugaran';
+      default:
+        return value?.trim().isNotEmpty == true ? value! : 'Tujuan belum diatur';
+    }
+  }
+
   int _estimateMinutes(List<dynamic> raw) {
     var seconds = 0;
     for (final item in raw) {
       final exercise = item is Map ? Map<String, dynamic>.from(item) : <String, dynamic>{};
-      final sets = (exercise['sets'] as num?)?.toInt() ?? 3;
+      final sets = (exercise['sets'] as num?)?.toInt() ?? 2;
       final rest = (exercise['restSeconds'] as num?)?.toInt() ?? 60;
       final work = exercise['mode'] == 'time'
           ? (exercise['durationSeconds'] as num?)?.toInt() ?? 30
@@ -500,11 +577,32 @@ class _WorkoutPlansTab extends StatelessWidget {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
               sliver: SliverToBoxAdapter(
-                child: Row(
-                  children: [
-                    const Expanded(child: Text('Program latihan', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900))),
-                    FilledButton.icon(onPressed: onCreatePlan, icon: const Icon(Icons.add, size: 18), label: const Text('Buat')),
-                  ],
+                child: SizedBox(
+                  width: (MediaQuery.sizeOf(context).width - 36).clamp(240, 1200).toDouble(),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Program latihan',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      FilledButton.icon(
+                        onPressed: onCreatePlan,
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Buat'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -589,7 +687,7 @@ class _WorkoutPlansTab extends StatelessWidget {
                                         Expanded(
                                           flex: 5,
                                           child: Text(
-                                            data['goal']?.toString() ?? 'Tujuan belum diatur',
+                                            _goalLabel(data['goal']?.toString()),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -673,8 +771,8 @@ class _WorkoutPlansTab extends StatelessWidget {
 class _ExerciseDraft {
   _ExerciseDraft({
     String name = '',
-    int sets = 3,
-    int reps = 12,
+    int sets = 2,
+    int reps = 10,
     int durationSeconds = 30,
     int restSeconds = 60,
     this.mode = 'reps',
@@ -701,8 +799,9 @@ class _ExerciseDraft {
 }
 
 class _CreateWorkoutPlanDialog extends StatefulWidget {
-  const _CreateWorkoutPlanDialog({this.initialData});
+  const _CreateWorkoutPlanDialog({this.initialData, this.quickMode = false});
   final Map<String, dynamic>? initialData;
+  final bool quickMode;
 
   @override
   State<_CreateWorkoutPlanDialog> createState() => _CreateWorkoutPlanDialogState();
@@ -716,31 +815,54 @@ class _CreateWorkoutPlanDialogState extends State<_CreateWorkoutPlanDialog> {
   final Set<String> _selectedMuscles = {};
   final Set<String> _selectedDays = {};
   final List<_ExerciseDraft> _exercises = [];
-  String _goal = 'Mengembangkan massa otot';
+  String _goal = 'Kekuatan dan fungsi otot';
   bool _useEquipment = false;
+  bool _reminderEnabled = false;
+  TimeOfDay _reminderTime = const TimeOfDay(hour: 7, minute: 0);
 
   @override
   void initState() {
     super.initState();
     final data = widget.initialData;
     if (data == null) {
-      _exercises.add(_ExerciseDraft(name: 'Bench Dips'));
-      _selectedMuscles.addAll(['Dada', 'Trisep']);
+      _nameController.text = widget.quickMode ? 'Latihan bebas' : '';
+      _exercises.add(_ExerciseDraft(name: widget.quickMode ? '' : 'Bench Dips', sets: 2, reps: 10));
+      if (!widget.quickMode) _selectedMuscles.addAll(['Dada', 'Trisep']);
       return;
     }
     _nameController.text = data['name']?.toString() ?? '';
     _equipmentController.text = data['equipment']?.toString() ?? '';
     _useEquipment = data['useEquipment'] == true || _equipmentController.text.isNotEmpty;
-    _goal = data['goal']?.toString() ?? _goal;
+    final savedGoal = data['goal']?.toString() ?? '';
+    const supportedGoals = <String>{
+      'Kekuatan dan fungsi otot',
+      'Meningkatkan kekuatan',
+      'Daya tahan otot dan kebugaran',
+      'Meningkatkan kemampuan lari',
+      'Kebugaran umum',
+      'Mobilitas dan fleksibilitas',
+    };
+    if (savedGoal == 'Mengembangkan massa otot') {
+      _goal = 'Kekuatan dan fungsi otot';
+    } else if (savedGoal == 'Daya tahan dan kebugaran') {
+      _goal = 'Daya tahan otot dan kebugaran';
+    } else if (supportedGoals.contains(savedGoal)) {
+      _goal = savedGoal;
+    }
     _selectedMuscles.addAll(List<String>.from(data['targetMuscles'] ?? const <String>[]));
     _selectedDays.addAll(List<String>.from(data['scheduledDays'] ?? const <String>[]));
+    _reminderEnabled = data['reminderEnabled'] == true;
+    _reminderTime = TimeOfDay(
+      hour: ((data['reminderHour'] as num?)?.toInt() ?? 7).clamp(0, 23).toInt(),
+      minute: ((data['reminderMinute'] as num?)?.toInt() ?? 0).clamp(0, 59).toInt(),
+    );
     final rawExercises = data['exercises'] as List? ?? const [];
     for (final raw in rawExercises) {
       if (raw is Map) {
         final exercise = Map<String, dynamic>.from(raw);
         _exercises.add(_ExerciseDraft(
           name: exercise['name']?.toString() ?? '',
-          sets: (exercise['sets'] as num?)?.toInt() ?? 3,
+          sets: (exercise['sets'] as num?)?.toInt() ?? 2,
           mode: exercise['mode']?.toString() == 'time' ? 'time' : 'reps',
           reps: (exercise['reps'] as num?)?.toInt() ?? 12,
           durationSeconds: (exercise['durationSeconds'] as num?)?.toInt() ?? 30,
@@ -776,7 +898,7 @@ class _CreateWorkoutPlanDialogState extends State<_CreateWorkoutPlanDialog> {
     return (seconds / 60).ceil().clamp(1, 999).toInt();
   }
 
-  void _addExercise() => setState(() => _exercises.add(_ExerciseDraft()));
+  void _addExercise() => setState(() => _exercises.add(_ExerciseDraft(sets: 2, reps: 10)));
 
   void _moveExercise(int index, int delta) {
     final target = index + delta;
@@ -807,10 +929,10 @@ class _CreateWorkoutPlanDialogState extends State<_CreateWorkoutPlanDialog> {
       final reps = int.tryParse(draft.reps.text) ?? 0;
       final duration = int.tryParse(draft.durationSeconds.text) ?? 0;
       final rest = int.tryParse(draft.restSeconds.text) ?? -1;
-      if (exerciseName.isEmpty || sets < 1 || sets > 20 || rest < 0 || rest > 600 ||
-          (draft.mode == 'reps' && (reps < 1 || reps > 200)) ||
-          (draft.mode == 'time' && (duration < 1 || duration > 3600))) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Periksa nama, set, repetisi/durasi, dan istirahat pada gerakan ${index + 1}.')));
+      if (exerciseName.isEmpty || sets < 1 || sets > 4 || rest < 60 || rest > 180 ||
+          (draft.mode == 'reps' && (reps < 8 || reps > 12)) ||
+          (draft.mode == 'time' && (duration < 10 || duration > 60))) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gerakan ${index + 1}: gunakan 1–4 set, 8–12 repetisi atau 10–60 detik, serta istirahat 60–180 detik.')));
         return;
       }
       exercises.add({
@@ -822,7 +944,7 @@ class _CreateWorkoutPlanDialogState extends State<_CreateWorkoutPlanDialog> {
         'restSeconds': rest,
       });
     }
-    if (name.isEmpty || _selectedMuscles.isEmpty) {
+    if ((!widget.quickMode && name.isEmpty) || (!widget.quickMode && _selectedMuscles.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Isi nama program dan pilih minimal satu kelompok otot.')),
       );
@@ -832,16 +954,28 @@ class _CreateWorkoutPlanDialogState extends State<_CreateWorkoutPlanDialog> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tuliskan alat yang digunakan atau pilih tanpa alat.')));
       return;
     }
+    if (_reminderEnabled && _selectedDays.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pilih minimal satu hari untuk mengaktifkan pengingat mingguan.')));
+      return;
+    }
     Navigator.pop(context, <String, dynamic>{
-      'name': name,
+      'name': name.isEmpty ? 'Latihan bebas' : name,
       'goal': _goal,
       'targetMuscles': _selectedMuscles.toList(),
       'useEquipment': _useEquipment,
       'equipment': _useEquipment ? _equipmentController.text.trim() : '',
       'scheduledDays': _weekdays.where(_selectedDays.contains).toList(),
+      'reminderEnabled': !widget.quickMode && _reminderEnabled,
+      'reminderHour': _reminderTime.hour,
+      'reminderMinute': _reminderTime.minute,
       'estimatedDurationMinutes': _durationMinutes(),
       'exercises': exercises,
     });
+  }
+
+  Future<void> _chooseReminderTime() async {
+    final picked = await showTimePicker(context: context, initialTime: _reminderTime);
+    if (picked != null && mounted) setState(() => _reminderTime = picked);
   }
 
   Widget _numberField(String label, TextEditingController controller, {required int width}) {
@@ -859,7 +993,7 @@ class _CreateWorkoutPlanDialogState extends State<_CreateWorkoutPlanDialog> {
   Widget build(BuildContext context) {
     final isEditing = widget.initialData != null;
     return AlertDialog(
-      title: Text(isEditing ? 'Ubah program latihan' : 'Buat program latihan'),
+      title: Text(widget.quickMode ? 'Pilih gerakan untuk sesi ini' : (isEditing ? 'Ubah program latihan' : 'Buat program latihan')),
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
@@ -867,15 +1001,15 @@ class _CreateWorkoutPlanDialogState extends State<_CreateWorkoutPlanDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextField(controller: _nameController, decoration: const InputDecoration(labelText: 'Nama program', hintText: 'Contoh: Upper Body A')),
+              TextField(controller: _nameController, readOnly: widget.quickMode, decoration: InputDecoration(labelText: widget.quickMode ? 'Nama sesi' : 'Nama program', hintText: 'Contoh: Upper Body A')),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
+              if (!widget.quickMode) DropdownButtonFormField<String>(
                 initialValue: _goal,
                 decoration: const InputDecoration(labelText: 'Tujuan latihan'),
                 items: const [
-                  DropdownMenuItem(value: 'Mengembangkan massa otot', child: Text('Mengembangkan massa otot')),
+                  DropdownMenuItem(value: 'Kekuatan dan fungsi otot', child: Text('Kekuatan dan fungsi otot')),
                   DropdownMenuItem(value: 'Meningkatkan kekuatan', child: Text('Meningkatkan kekuatan')),
-                  DropdownMenuItem(value: 'Daya tahan dan kebugaran', child: Text('Daya tahan dan kebugaran')),
+                  DropdownMenuItem(value: 'Daya tahan otot dan kebugaran', child: Text('Daya tahan otot dan kebugaran')),
                   DropdownMenuItem(value: 'Meningkatkan kemampuan lari', child: Text('Meningkatkan kemampuan lari')),
                   DropdownMenuItem(value: 'Kebugaran umum', child: Text('Kebugaran umum')),
                   DropdownMenuItem(value: 'Mobilitas dan fleksibilitas', child: Text('Mobilitas dan fleksibilitas')),
@@ -883,42 +1017,67 @@ class _CreateWorkoutPlanDialogState extends State<_CreateWorkoutPlanDialog> {
                 onChanged: (value) => setState(() => _goal = value ?? _goal),
               ),
               const SizedBox(height: 14),
-              const Text('Kelompok otot (bisa lebih dari satu)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: _muscleOptions.map((muscle) => FilterChip(
-                  label: Text(muscle),
-                  selected: _selectedMuscles.contains(muscle),
-                  selectedColor: Theme.of(context).colorScheme.primaryContainer,
-                  onSelected: (selected) => setState(() {
-                    if (selected) { _selectedMuscles.add(muscle); } else { _selectedMuscles.remove(muscle); }
-                  }),
-                )).toList(),
-              ),
-              const SizedBox(height: 12),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Menggunakan alat'),
-                subtitle: const Text('Matikan untuk program tanpa alat.'),
-                value: _useEquipment,
-                onChanged: (value) => setState(() => _useEquipment = value),
-              ),
-              if (_useEquipment) ...[
-                TextField(controller: _equipmentController, decoration: const InputDecoration(labelText: 'Alat yang dimiliki/digunakan', hintText: 'Contoh: dumbbell 15 kg, pull-up bar')),
+              if (!widget.quickMode) ...[
+                const Text('Kelompok otot (bisa lebih dari satu)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: _muscleOptions.map((muscle) => FilterChip(
+                    label: Text(muscle),
+                    selected: _selectedMuscles.contains(muscle),
+                    selectedColor: Theme.of(context).colorScheme.primaryContainer,
+                    onSelected: (selected) => setState(() {
+                      if (selected) { _selectedMuscles.add(muscle); } else { _selectedMuscles.remove(muscle); }
+                    }),
+                  )).toList(),
+                ),
+                const SizedBox(height: 12),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Menggunakan alat'),
+                  subtitle: const Text('Matikan untuk program tanpa alat.'),
+                  value: _useEquipment,
+                  onChanged: (value) => setState(() => _useEquipment = value),
+                ),
+                if (_useEquipment) ...[
+                  TextField(controller: _equipmentController, decoration: const InputDecoration(labelText: 'Alat yang dimiliki/digunakan', hintText: 'Contoh: dumbbell, pull-up bar')),
+                  const SizedBox(height: 12),
+                ],
+                Row(
+                  children: [
+                    const Expanded(child: Text('Jadwal mingguan (opsional)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                    Text('±${_durationMinutes()} menit', style: TextStyle(color: warnaOlahraga, fontWeight: FontWeight.w800, fontSize: 12)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(spacing: 5, runSpacing: 4, children: _weekdays.map((day) => FilterChip(label: Text(day), selected: _selectedDays.contains(day), onSelected: (value) => setState(() { if (value) { _selectedDays.add(day); } else { _selectedDays.remove(day); } }))).toList()),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Pengingat program latihan'),
+                  subtitle: const Text('Notifikasi lokal pada hari latihan yang dipilih.'),
+                  value: _reminderEnabled,
+                  onChanged: (value) => setState(() => _reminderEnabled = value),
+                ),
+                if (_reminderEnabled)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.access_time_rounded),
+                    title: const Text('Waktu pengingat'),
+                    subtitle: Text(_reminderTime.format(context)),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: _chooseReminderTime,
+                  ),
+                const SizedBox(height: 14),
+              ] else ...[
+                Text('Pilih atau tulis gerakan yang akan dilakukan sekarang. Sesi ini tidak disimpan sebagai program.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.4)),
                 const SizedBox(height: 12),
               ],
-              Row(
-                children: [
-                  const Expanded(child: Text('Jadwal mingguan (opsional)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                  Text('±${_durationMinutes()} menit', style: TextStyle(color: warnaOlahraga, fontWeight: FontWeight.w800, fontSize: 12)),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Wrap(spacing: 5, runSpacing: 4, children: _weekdays.map((day) => FilterChip(label: Text(day), selected: _selectedDays.contains(day), onSelected: (value) => setState(() { if (value) { _selectedDays.add(day); } else { _selectedDays.remove(day); } }))).toList()),
-              const SizedBox(height: 14),
               const Text('Rangkaian gerakan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+              Text(
+                'Utamakan teknik yang benar dan gerakan terkendali. Mulai dari beban ringan; jangan mengejar repetisi saat bentuk gerakan mulai rusak.',
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11, height: 1.35),
+              ),
               const SizedBox(height: 7),
               ..._exercises.asMap().entries.map((entry) {
                 final index = entry.key;
@@ -971,7 +1130,7 @@ class _CreateWorkoutPlanDialogState extends State<_CreateWorkoutPlanDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('BATAL')),
-        FilledButton(style: FilledButton.styleFrom(backgroundColor: warnaOlahraga), onPressed: _save, child: Text(isEditing ? 'SIMPAN PERUBAHAN' : 'SIMPAN PROGRAM')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: warnaOlahraga), onPressed: _save, child: Text(widget.quickMode ? 'MULAI SESI' : (isEditing ? 'SIMPAN PERUBAHAN' : 'SIMPAN PROGRAM'))),
       ],
     );
   }

@@ -40,6 +40,8 @@ class RunningPage extends StatefulWidget {
     this.trainingPlanId,
     this.trainingPlanDayId,
     this.paceNotificationsEnabled = true,
+    this.heartRateLimitEnabled = false,
+    this.heartRateLimitBpm,
     this.plannedRoute = const <RunPoint>[],
     this.autoStart = false,
     this.onExit,
@@ -61,6 +63,8 @@ class RunningPage extends StatefulWidget {
   final String? trainingPlanId;
   final String? trainingPlanDayId;
   final bool paceNotificationsEnabled;
+  final bool heartRateLimitEnabled;
+  final int? heartRateLimitBpm;
   final List<RunPoint> plannedRoute;
   final bool autoStart;
   final VoidCallback? onExit;
@@ -114,6 +118,9 @@ class _RunningPageState extends State<RunningPage> {
       <RunHeartRateSample>[];
   StreamSubscription<int>? _heartRateSubscription;
   int? _latestHeartRateBpm;
+  bool _heartRateLimitExceeded = false;
+  bool _heartRateLimitActive = false;
+  late final VoidCallback _heartRateConnectionListener;
   int _lastPacerMinute = 0;
   int _lastStatsNotificationSecond = -10;
   RunSession? _completedSessionOverride;
@@ -126,10 +133,52 @@ class _RunningPageState extends State<RunningPage> {
     _controller = RunningController();
     _lastObservedStatus = _controller.status;
     _controller.addListener(_onControllerChanged);
+    _heartRateLimitActive = widget.heartRateLimitEnabled &&
+        HeartRateService.instance.isConnected;
+    _heartRateConnectionListener = () {
+      if (!mounted) return;
+      final disconnected = !HeartRateService.instance.isConnected ||
+          HeartRateService.instance.connectedDeviceName.value == null;
+      final wasActive = _heartRateLimitActive;
+      setState(() {
+        if (disconnected) {
+          _heartRateLimitActive = false;
+          _latestHeartRateBpm = null;
+          _heartRateLimitExceeded = false;
+        }
+      });
+      _liveMetricsRevision.value++;
+      if (disconnected && wasActive) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_text(
+              'Sensor HR terputus. Peringatan batas HR dinonaktifkan untuk sesi ini; sambungkan sensor dan atur ulang sebelum sesi berikutnya.',
+              'HR sensor disconnected. The HR warning is disabled for this session; reconnect and configure it again before the next session.',
+            )),
+          ),
+        );
+      }
+    };
+    HeartRateService.instance.connectedDeviceName.addListener(
+      _heartRateConnectionListener,
+    );
     _heartRateSubscription = HeartRateService.instance.heartRateStream.listen(
       (int bpm) {
         if (!mounted) return;
         _latestHeartRateBpm = bpm;
+        final limit = _heartRateLimitActive ? widget.heartRateLimitBpm : null;
+        if (limit != null && _controller.status == RunStatus.running) {
+          if (bpm >= limit && !_heartRateLimitExceeded) {
+            _heartRateLimitExceeded = true;
+            unawaited(RunningNotificationService.showHeartRateLimitWarning(
+              bpm: bpm,
+              limit: limit,
+            ));
+            unawaited(HapticFeedback.mediumImpact());
+          } else if (bpm <= limit - 5) {
+            _heartRateLimitExceeded = false;
+          }
+        }
         if (_controller.status == RunStatus.running) {
           _heartRateSamples.add(bpm);
           final int elapsedSeconds = _controller.elapsed.inSeconds;
@@ -169,6 +218,9 @@ class _RunningPageState extends State<RunningPage> {
   @override
   void dispose() {
     _controller.removeListener(_onControllerChanged);
+    HeartRateService.instance.connectedDeviceName.removeListener(
+      _heartRateConnectionListener,
+    );
     unawaited(_stepSubscription?.cancel() ?? Future<void>.value());
     unawaited(_heartRateSubscription?.cancel() ?? Future<void>.value());
     _mapRefreshTimer?.cancel();
@@ -1047,6 +1099,20 @@ class _RunningPageState extends State<RunningPage> {
                                   '${_latestHeartRateBpm!} bpm',
                                   style: TextStyle(color: overlayText, fontWeight: FontWeight.w900, fontSize: 14),
                                 ),
+                                if (widget.heartRateLimitEnabled && widget.heartRateLimitBpm != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 8),
+                                    child: Text(
+                                      _latestHeartRateBpm! >= widget.heartRateLimitBpm!
+                                          ? _text('BATAS TERCAPAI', 'LIMIT REACHED')
+                                          : _text('Batas ${widget.heartRateLimitBpm} bpm', 'Limit ${widget.heartRateLimitBpm} bpm'),
+                                      style: TextStyle(
+                                        color: _latestHeartRateBpm! >= widget.heartRateLimitBpm! ? Colors.orangeAccent : overlayMuted,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
                               ],
                             ),
                           ],
@@ -1633,6 +1699,31 @@ class _RunningPageState extends State<RunningPage> {
                 ),
               ],
             )),
+            if (widget.heartRateLimitEnabled &&
+                !HeartRateService.instance.isConnected) ...<Widget>[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  _text(
+                    'Sensor HR terputus. Peringatan batas HR dinonaktifkan untuk sesi ini; sambungkan kembali dan atur ulang sebelum aktivitas berikutnya.',
+                    'HR sensor disconnected. The HR warning is disabled for this session; reconnect and configure it before the next activity.',
+                  ),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 11,
+                    height: 1.35,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             _liveMetricsBuilder(() => Row(
               children: <Widget>[
@@ -1641,7 +1732,7 @@ class _RunningPageState extends State<RunningPage> {
                     label: _text('DETAK JANTUNG', 'HEART RATE'),
                     value: _latestHeartRateBpm == null
                         ? _text('Belum tersedia', 'Unavailable')
-                        : '${_latestHeartRateBpm!} bpm',
+                        : '${_latestHeartRateBpm!} bpm${_heartRateLimitActive && widget.heartRateLimitBpm != null && _latestHeartRateBpm! >= widget.heartRateLimitBpm! ? ' • BATAS' : ''}',
                     icon: Icons.favorite_outline_rounded,
                   ),
                 ),
@@ -1955,6 +2046,7 @@ class _RunningPageState extends State<RunningPage> {
         ),
       );
       distanceController.dispose();
+      if (!context.mounted) return;
       if (enteredKm == null) {
         if (shouldResumeOnCancel && mounted) _controller.resumeRun();
         return;
@@ -2005,6 +2097,7 @@ class _RunningPageState extends State<RunningPage> {
           ],
         ),
       );
+      if (!context.mounted) return;
 
       if (tetapHentikan != true) {
         if (shouldResumeOnCancel && mounted) _controller.resumeRun();

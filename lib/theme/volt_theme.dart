@@ -90,8 +90,8 @@ class VoltWarna {
       ? const Color(0xFFC4C3BF)
       : const Color(0xFF5E5F62);
   static Color get teksRedup => _gelap
-      ? const Color(0xFFA9A9A5)
-      : const Color(0xFF707175);
+      ? const Color(0xFFC0BFBA)
+      : const Color(0xFF5C5D61);
 }
 
 ThemeData buildVoltTheme({Brightness brightness = Brightness.light}) {
@@ -110,8 +110,8 @@ ThemeData buildVoltTheme({Brightness brightness = Brightness.light}) {
       ? const Color(0xFFF2F1ED)
       : const Color(0xFF202124);
   final Color teksSekunder = gelap
-      ? const Color(0xFFB7B6B1)
-      : const Color(0xFF626264);
+      ? const Color(0xFFC8C7C2)
+      : const Color(0xFF55565A);
   final Color garis = gelap
       ? const Color(0xFF414245)
       : const Color(0xFFD6D3CC);

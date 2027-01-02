@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
 import '../services/backend_service.dart';
-import 'admin_communication_panel.dart';
 
 class AdminWorkspacePage extends StatelessWidget {
   const AdminWorkspacePage({super.key, required this.profile});
@@ -24,7 +23,6 @@ class AdminWorkspacePage extends StatelessWidget {
       const Tab(icon: Icon(Icons.upload_file_outlined), text: 'Buat / upload'),
       const Tab(icon: Icon(Icons.edit_note_outlined), text: 'Edit soal'),
       const Tab(icon: Icon(Icons.grading_outlined), text: 'Penilaian'),
-      const Tab(icon: Icon(Icons.forum_outlined), text: 'Komunikasi'),
       if (canCreateStudents)
         const Tab(
           icon: Icon(Icons.person_add_alt_1_outlined),
@@ -40,7 +38,6 @@ class AdminWorkspacePage extends StatelessWidget {
       _CreateExamPanel(profile: profile),
       _EditExamPanel(profile: profile),
       _GradePanel(profile: profile),
-      AdminCommunicationPanel(profile: profile),
       if (canCreateStudents) _StudentAccountPanel(profile: profile),
       if (isPlatformAdmin) _PlatformAdministrationPanel(profile: profile),
     ];

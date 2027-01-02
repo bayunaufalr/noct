@@ -83,7 +83,7 @@ class RunHistoryRepository {
     for (final String kolom in _kolomJsonUntukCloud) {
       final Object? nilai = data[kolom];
       if (nilai is String && nilai.isNotEmpty) {
-        final List<int> hasilKompresi = GZipEncoder().encodeBytes(utf8.encode(nilai));
+        final List<int> hasilKompresi = GZipEncoder().encode(utf8.encode(nilai));
         data[kolom] = 'gz1:${base64Encode(hasilKompresi)}';
       }
     }
@@ -112,10 +112,8 @@ class RunHistoryRepository {
       if (nilai is! String || !nilai.startsWith('gz1:')) continue;
       try {
         final List<int> bytes = base64Decode(nilai.substring(4));
-        data[kolom] = utf8.decode(GZipDecoder().decodeBytes(bytes));
-      } on FormatException {
-        // ArchiveException merupakan turunan FormatException pada versi
-        // package:archive yang digunakan, sehingga satu handler ini cukup.
+        data[kolom] = utf8.decode(GZipDecoder().decodeBytes(bytes, throwOnError: true));
+      } catch (_) {
         throw const FormatException(
           'Data aktivitas dari akun tidak dapat dibaca. Coba sinkronkan kembali.',
         );
